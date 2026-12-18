@@ -1,0 +1,29 @@
+{
+  "name": "pi-local-quest",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Pi Local Quest — a KYC-verified micro quest marketplace for Pi Network (Pi Next Hackathon MVP)",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c magenta,yellow \"node server.js\" \"vite\"",
+    "dev:server": "node server.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node server.js",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.5.0",
+    "concurrently": "^9.1.2",
+    "vite": "^6.3.5"
+  }
+}

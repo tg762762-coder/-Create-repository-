@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#5B2C83" />
+    <title>Pi Local Quest — Micro quests for KYC-verified Pioneers</title>
+    <meta
+      name="description"
+      content="Pi Local Quest is a KYC-verified micro quest marketplace on Pi Network: real people pay tiny Pi bounties for local checks, translations, photos and quick tasks worldwide."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/Pretendard-Medium.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Pretendard-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
+    <meta property="og:title" content="Pi Local Quest" />
+    <meta property="og:description" content="Tiny Pi bounties. Real local help. KYC-verified Pioneers only." />
+    <meta property="og:image" content="/logo.png" />
+    <meta property="og:type" content="website" />
+    <!--
+      The Pi SDK (https://sdk.minepi.com/pi-sdk.js) is loaded dynamically in
+      src/pi.js only when Pi Browser is detected, so normal browsers (PiNet
+      review, desktop demo) run cleanly in Demo Pioneer Mode without a failed
+      third-party script request.
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
