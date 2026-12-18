@@ -89,13 +89,18 @@ export default function App() {
     try {
       if (isPiBrowser()) {
         try {
-          const auth = await authenticatePi(async (incomplete) => {
-            try {
-              await api.piIncomplete(incomplete.identifier);
-            } catch (err) {
-              console.warn('[Pi] incomplete payment handling failed:', err?.message);
-            }
-          });
+          const auth = await Promise.race([
+            authenticatePi(async (incomplete) => {
+              try {
+                await api.piIncomplete(incomplete.identifier);
+              } catch (err) {
+                console.warn('[Pi] incomplete payment handling failed:', err?.message);
+              }
+            }),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('Pi authentication timed out')), 6000)
+            ),
+          ]);
           const res = await api.piAuth(auth.accessToken, auth.user);
           await refresh(res.user.username);
           if (aliveRef.current) setMode('pi');
