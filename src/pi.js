@@ -14,10 +14,13 @@ export const PI_SANDBOX = String(import.meta.env.VITE_PI_SANDBOX ?? 'true') !== 
 let sdkPromise = null;
 let initialized = false;
 
-/** True when the page is running inside the Pi Browser app. */
+/** True when running inside Pi Browser or the Pi Developer Sandbox iframe. */
 export function isPiBrowser() {
   if (typeof navigator === 'undefined') return false;
-  return /PiBrowser/i.test(navigator.userAgent || '');
+  if (/PiBrowser/i.test(navigator.userAgent || '')) return true;
+  if (typeof window !== 'undefined' && window.self !== window.top) return true;
+  if (typeof document !== 'undefined' && /minepi\.com/i.test(document.referrer || '')) return true;
+  return false;
 }
 
 /** Injects the Pi SDK script tag once and resolves when window.Pi exists. */
