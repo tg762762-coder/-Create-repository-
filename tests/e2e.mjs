@@ -94,6 +94,17 @@ try {
     check('GET / serves built SPA', root.status === 200 && root.text.includes('<div id="root">'));
     const spa = await req('GET', '/quest/some-id', undefined, true);
     check('SPA fallback serves index for /quest/:id', spa.status === 200 && spa.text.includes('<div id="root">'));
+    const privacy = await req('GET', '/privacy', undefined, true);
+    check('GET /privacy serves SPA shell (200)', privacy.status === 200 && privacy.text.includes('<div id="root">'));
+    const terms = await req('GET', '/terms', undefined, true);
+    check('GET /terms serves SPA shell (200)', terms.status === 200 && terms.text.includes('<div id="root">'));
+    const bundleMatch = root.text.match(/src="(\/assets\/[^"]+\.js)"/);
+    const bundle = bundleMatch ? await req('GET', bundleMatch[1], undefined, true) : { status: 0, text: '' };
+    check(
+      'built bundle contains the Terms of Service page and /terms route',
+      bundle.status === 200 && bundle.text.includes('Terms of Service') && bundle.text.includes('Platform fee') && bundle.text.includes('/terms'),
+      `asset=${bundleMatch?.[1] || 'none'} status=${bundle.status}`
+    );
   }
 
   /* ── 2. seeded data (SEED_VERSION 5) ───────────────────────────── */

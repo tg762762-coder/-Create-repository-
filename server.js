@@ -1067,7 +1067,7 @@ app.get('/validation-key.txt', (_req, res) => {
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '1h', fallthrough: true }));
 app.use(express.static(DIST_DIR, { index: false, maxAge: '1h' }));
 
-// SPA fallback for any non-API GET (/, /post, /quest/:id, /wallet, /privacy…).
+// SPA fallback for any non-API GET (/, /post, /quest/:id, /wallet, /privacy, /terms…).
 app.use((req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/api') || req.path.startsWith('/uploads'))
     return next();

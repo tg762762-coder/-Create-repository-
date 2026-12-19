@@ -257,6 +257,10 @@ export default function FeedPage({ boot, mode }) {
           <Icon name="shield" size={14} /> Privacy Policy
         </Link>
         <span>·</span>
+        <Link to="/terms">
+          <Icon name="doc" size={14} /> Terms of Service
+        </Link>
+        <span>·</span>
         <span>Pi Local Quest v1.1</span>
       </footer>
       <p className="disclaimer">

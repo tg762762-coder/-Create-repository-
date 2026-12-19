@@ -150,6 +150,9 @@ export default function PrivacyPage() {
         </div>
       </article>
 
+      <Link to="/terms" className="btn btn-ghost btn-block">
+        <Icon name="doc" size={16} /> Read our Terms of Service
+      </Link>
       <Link to="/" className="btn btn-primary btn-block">
         Back to Explore
       </Link>

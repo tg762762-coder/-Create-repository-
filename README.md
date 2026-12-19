@@ -66,6 +66,9 @@ The original logo is at [`public/logo.svg`](public/logo.svg) / [`public/logo.png
 ### Privacy Policy (`/privacy`)
 - Full hackathon-ready policy: data collected, Pi SDK & third-party processing, what other Pioneers see, storage/retention, rights, contact and a trademark notice.
 
+### Terms of Service (`/terms`)
+- Full hackathon-ready terms in the same style as `/privacy`: eligibility & KYC, quests/listings, two-way Pi escrow and the 5% platform fee, user content & prohibited conduct, disputes between Pioneers, disclaimers & limitation of liability, indemnity, termination, changes, governing law and contact (`tg762762@gmail.com`). Linked from the Explore footer, Wallet and Privacy Policy pages.
+
 ---
 
 ## Tech stack
@@ -256,6 +259,7 @@ CMD ["npm", "start"]
 - [x] **Quest Detail & Submit Proof** — text + image upload/URL, **Approve & Release Pi** with fee breakdown, receipt with tx IDs.
 - [x] **My Wallet / Profile** — username, KYC badge, earned/spent totals, posted & performed quest tabs, ledger.
 - [x] **Privacy Policy** — hosted at `/privacy` (linked from Explore footer, Wallet and every page header/footer).
+- [x] **Terms of Service** — hosted at `/terms` (linked from Explore footer, Wallet and the Privacy Policy page).
 - [x] **Original logo** — `public/logo.svg`, `public/logo.png` (512), `public/logo-192.png`, `public/apple-touch-icon.png`, master `downloads/pi_local_quest_logo.png` (1024). No official Pi marks or logo are used.
 - [x] **Docs & env** — this README, `.env.example`, `.gitignore`.
 - [x] **Screenshots** — 390 × 844 mobile renders in `screenshots/` and `downloads/pi_local_quest_*.png`.
