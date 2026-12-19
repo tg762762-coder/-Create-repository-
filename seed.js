@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const SEED_VERSION = 4;
+export const SEED_VERSION = 5;
 export const DEMO_USERNAME = 'iil8.pioneer';
 export const PLATFORM_FEE_RATE = 0.05;
 
@@ -191,6 +191,7 @@ export function buildSeed(nowMs = Date.now()) {
   const quests = [
     {
       id: 'q-gwangjang-stall12',
+      kind: 'quest',
       title: 'Check if Gwangjang Market stall #12 is open this Saturday',
       description:
         "I'm flying into Seoul next week and dreaming about the famous mayak gimbap. Could a local Pioneer walk past the food alley around 1pm and confirm (1) whether stall #12 is open, (2) the current price per roll, and (3) the approximate queue wait? A short note plus a photo of the stall sign is perfect.",
@@ -211,6 +212,7 @@ export function buildSeed(nowMs = Date.now()) {
     },
     {
       id: 'q-korean-menu-translation',
+      kind: 'quest',
       title: 'Translate 5 Korean street-food menu lines into natural English',
       description:
         "I'm designing a food-tour zine for my customers in Lagos. Please translate these menu lines into appetizing, natural English (not word-for-word): 떡볶이, 순대, 김말이, 어묵, and 튀김. Add a one-line description for each dish so tourists know what it is.",
@@ -231,6 +233,7 @@ export function buildSeed(nowMs = Date.now()) {
     },
     {
       id: 'q-shibuya-hachiko-photo',
+      kind: 'quest',
       title: 'Take a daytime photo of the Hachiko exit crowd level at Shibuya Station',
       description:
         "I'm planning a shoot and need to know how busy the Hachiko exit gets around midday on a weekday. Please take a clear photo from the crossing side showing the crowd level and the Hachiko statue, and tell me the exact time you took it.",
@@ -251,6 +254,7 @@ export function buildSeed(nowMs = Date.now()) {
     },
     {
       id: 'q-lagos-whatsapp-check',
+      kind: 'quest',
       title: 'Confirm a Lagos phone number is reachable on WhatsApp',
       description:
         "A supplier gave me a Lagos mobile number and I want to know if it's active on WhatsApp before I order. Please add the number, check whether it shows a business or personal profile, and tell me the display name. Do not send any message — just confirm it's reachable. I'll share the number after you accept.",
@@ -271,6 +275,7 @@ export function buildSeed(nowMs = Date.now()) {
     },
     {
       id: 'q-louvre-queue-check',
+      kind: 'quest',
       title: "Check today's queue wait at the Louvre Pyramid entrance",
       description:
         "I have a ticket for 14:30 tomorrow and want to plan my morning. Could someone near the Louvre pass by the Pyramid entrance and check: current queue length, whether the 'with ticket' line is faster, and today's closing time? A photo of the queue helps.",
@@ -291,6 +296,7 @@ export function buildSeed(nowMs = Date.now()) {
     },
     {
       id: 'q-bondi-sunset-photo',
+      kind: 'quest',
       title: 'Photograph the sunset from the Bondi Beach northern lookout',
       description:
         "I'm painting a Bondi sunset for a friend and can't travel right now. Take a wide photo from the northern end of Bondi Beach (near the Icebergs pool) about 15 minutes before sunset. Portrait or landscape both fine — just keep the horizon level and send the exact time.",
@@ -311,6 +317,7 @@ export function buildSeed(nowMs = Date.now()) {
     },
     {
       id: 'q-manila-bakery-gf',
+      kind: 'quest',
       title: 'Ask a Manila bakery for their gluten-free options',
       description:
         "I want to order a birthday cake for a friend in Manila who can't eat gluten. Please visit or call a bakery around Ermita and ask: do they have gluten-free options, what's the price range for a 6-inch cake, and how many days' notice do they need? A photo or screenshot of their menu board would be great.",
@@ -337,6 +344,7 @@ export function buildSeed(nowMs = Date.now()) {
     },
     {
       id: 'q-ulsan-bus-105',
+      kind: 'quest',
       title: 'Verify the new bus route 105 stops at Ulsan Taehwagang Station',
       description:
         "I'm planning a day trip to Ulsan and heard route 105 was extended. Can a local check whether bus 105 stops at Taehwagang Station (태화강역) and how often it runs on weekdays? A photo of the route board at the stop would settle it.",
@@ -366,6 +374,190 @@ export function buildSeed(nowMs = Date.now()) {
         txid: 'demo_tx_105_ulsan',
         paymentId: 'demo-pay-seed-08',
       },
+      reviews: [
+        {
+          id: 'rev-seed-03',
+          reviewer: 'kaito.tokyo',
+          reviewee: 'iil8.pioneer',
+          rating: 5,
+          comment:
+            'Clear answer with a photo of the route board and the exact weekday frequency. Fast and reliable — thank you!',
+          verifiedEscrow: true,
+          createdAt: ago(19),
+        },
+        {
+          id: 'rev-seed-04',
+          reviewer: 'iil8.pioneer',
+          reviewee: 'kaito.tokyo',
+          rating: 5,
+          comment:
+            'Great brief and quick approval once the proof was in. Happy to help again anytime.',
+          verifiedEscrow: true,
+          createdAt: ago(18),
+        },
+      ],
+    },
+
+    /* ── Marketplace listings: neighbourhood used goods & skill trades ── */
+    {
+      id: 'l-sony-wh1000xm5',
+      kind: 'listing',
+      title: 'Sony WH-1000XM5 noise-cancelling headphones (boxed)',
+      description:
+        "Barely used Sony WH-1000XM5 in midnight blue, bought in spring and always kept in a hard case. Includes the original box, USB-C charging cable and 3.5 mm cable. Battery still holds a full day of listening. Meet me near Samsan-ro in Ulsan so you can test the noise cancelling before you pay — I only hand it over once your Pi is locked in escrow.",
+      category: 'used-item',
+      region: 'Ulsan, South Korea',
+      language: 'Korean / English',
+      rewardPi: 14.5,
+      estimatedMinutes: 20,
+      status: 'open',
+      requester: 'minji.k',
+      createdAt: ago(2),
+      expiresAt: ahead(120),
+      urgent: false,
+      views: 87,
+      escrow: null,
+      buyer: null,
+      escrowTx: null,
+      submission: null,
+      completion: null,
+      reviews: [],
+    },
+    {
+      id: 'l-korean-conversation-30',
+      kind: 'listing',
+      title: '30-minute Korean conversation practice (beginner friendly)',
+      description:
+        "Native Korean speaker in Ulsan offering a relaxed 30-minute one-on-one conversation session over Pi Browser voice call or text chat. We can focus on everyday phrases, pronunciation, or preparing for a trip to Korea. Book with Pi escrow — your Pi is released to me after our session, when you confirm it went well.",
+      category: 'skill-trade',
+      region: 'Ulsan, South Korea',
+      language: 'Korean / English',
+      rewardPi: 1.8,
+      estimatedMinutes: 30,
+      status: 'open',
+      requester: 'iil8.pioneer',
+      createdAt: ago(4),
+      expiresAt: ahead(96),
+      urgent: false,
+      views: 54,
+      escrow: null,
+      buyer: null,
+      escrowTx: null,
+      submission: null,
+      completion: null,
+      reviews: [],
+    },
+    {
+      id: 'l-bike-tuneup',
+      kind: 'listing',
+      title: 'Bicycle tune-up & brake adjustment (I come to you)',
+      description:
+        "I'll get your city bike running smoothly again: gear indexing, brake pad check and adjustment, chain clean and lube, plus a quick safety check. About 40 minutes at your place or a nearby park in Madrid. If a part needs replacing we agree on it before I start — no surprises. Pay into Pi escrow when you book and confirm after the ride feels right.",
+      category: 'skill-trade',
+      region: 'Madrid, Spain',
+      language: 'Spanish / English',
+      rewardPi: 2.5,
+      estimatedMinutes: 40,
+      status: 'open',
+      requester: 'lucia.madrid',
+      createdAt: ago(7),
+      expiresAt: ahead(72),
+      urgent: false,
+      views: 39,
+      escrow: null,
+      buyer: null,
+      escrowTx: null,
+      submission: null,
+      completion: null,
+      reviews: [],
+    },
+    {
+      id: 'l-switch-lite',
+      kind: 'listing',
+      title: 'Nintendo Switch Lite (turquoise) with charger & case',
+      description:
+        "Turquoise Switch Lite in great condition — the screen has had a protector since day one. Comes with the original charger and a zip case. Happy to meet at Central Station or a café so you can turn it on and check the buttons before you confirm delivery in the app.",
+      category: 'used-item',
+      region: 'Sydney, Australia',
+      language: 'English',
+      rewardPi: 11.0,
+      estimatedMinutes: 15,
+      status: 'escrow_locked',
+      requester: 'noah.sydney',
+      createdAt: ago(5),
+      expiresAt: ahead(43),
+      urgent: false,
+      views: 61,
+      escrow: {
+        mode: 'demo',
+        paymentId: 'demo-pay-seed-11',
+        txid: 'demo-tx-seed-11',
+        lockedAt: ago(1),
+      },
+      buyer: 'marcus.nyc',
+      escrowTx: 'demo-tx-seed-11',
+      submission: null,
+      completion: null,
+      reviews: [],
+    },
+    {
+      id: 'l-camping-stove-2',
+      kind: 'listing',
+      title: 'Portable camping stove with unused gas canister',
+      description:
+        "Compact single-burner camping stove, used on three trips last summer. Ignites cleanly and packs into its carry bag. Included: one unused gas canister. I bought a bigger two-burner stove, so this one is looking for a new home.",
+      category: 'used-item',
+      region: 'Madrid, Spain',
+      language: 'Spanish / English',
+      rewardPi: 6.5,
+      estimatedMinutes: 15,
+      status: 'completed',
+      requester: 'lucia.madrid',
+      createdAt: ago(52),
+      expiresAt: ahead(10),
+      urgent: false,
+      views: 44,
+      escrow: {
+        mode: 'demo',
+        paymentId: 'demo-pay-seed-12',
+        txid: 'demo-tx-seed-12',
+        lockedAt: ago(30),
+      },
+      buyer: 'amara.lagos',
+      escrowTx: 'demo-tx-seed-12',
+      submission: null,
+      completion: {
+        approvedAt: ago(26),
+        confirmedAt: ago(26),
+        feePi: 0.33,
+        netPi: 6.17,
+        txid: 'demo_tx_escrow_camping',
+        paymentId: 'demo-pay-seed-12',
+        confirmedBy: 'amara.lagos',
+        releasedTo: 'lucia.madrid',
+      },
+      reviews: [
+        {
+          id: 'rev-seed-01',
+          reviewer: 'amara.lagos',
+          reviewee: 'lucia.madrid',
+          rating: 5,
+          comment:
+            'Stove looked exactly as described and lit on the first try. Lucia was on time and friendly — would buy from her again.',
+          verifiedEscrow: true,
+          createdAt: ago(25),
+        },
+        {
+          id: 'rev-seed-02',
+          reviewer: 'lucia.madrid',
+          reviewee: 'amara.lagos',
+          rating: 5,
+          comment:
+            'Smooth escrow sale. Amara confirmed delivery right after checking the stove, so the Pi was released straight away.',
+          verifiedEscrow: true,
+          createdAt: ago(24),
+        },
+      ],
     },
   ];
 
@@ -412,6 +604,60 @@ export function buildSeed(nowMs = Date.now()) {
       txid: 'demo_tx_hist_114',
       note: 'Approved by @marcus.nyc · 5% platform fee (0.06 π)',
       createdAt: ago(72),
+    },
+    {
+      id: 'l-seed-04',
+      username: 'marcus.nyc',
+      type: 'escrow',
+      direction: 'out',
+      questId: 'l-switch-lite',
+      questTitle: 'Nintendo Switch Lite (turquoise) with charger & case',
+      amountPi: -11.0,
+      status: 'escrow',
+      txid: 'demo-tx-seed-11',
+      note: 'Locked in escrow — released to the seller when you confirm delivery',
+      createdAt: ago(1),
+    },
+    {
+      id: 'l-seed-05',
+      username: 'amara.lagos',
+      type: 'escrow',
+      direction: 'out',
+      questId: 'l-camping-stove-2',
+      questTitle: 'Portable camping stove with unused gas canister',
+      amountPi: -6.5,
+      status: 'escrow',
+      txid: 'demo-tx-seed-12',
+      note: 'Locked in escrow — released to the seller when you confirm delivery',
+      createdAt: ago(30),
+    },
+    {
+      id: 'l-seed-06',
+      username: 'lucia.madrid',
+      type: 'earning',
+      direction: 'in',
+      questId: 'l-camping-stove-2',
+      questTitle: 'Portable camping stove with unused gas canister',
+      amountPi: 6.17,
+      grossPi: 6.5,
+      feePi: 0.33,
+      status: 'completed',
+      txid: 'demo_tx_escrow_camping',
+      note: 'Escrow released by @amara.lagos · 5% platform fee (0.33 π)',
+      createdAt: ago(26),
+    },
+    {
+      id: 'l-seed-07',
+      username: 'amara.lagos',
+      type: 'purchase',
+      direction: 'out',
+      questId: 'l-camping-stove-2',
+      questTitle: 'Portable camping stove with unused gas canister',
+      amountPi: -6.5,
+      status: 'completed',
+      txid: 'demo_tx_escrow_camping',
+      note: 'Escrow released to @lucia.madrid · 5% platform fee (0.33 π)',
+      createdAt: ago(26),
     },
   ];
 

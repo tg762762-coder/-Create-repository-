@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Sheet from '../components/Sheet.jsx';
-import { CatBadge, KycBadge, StatusPill, TrustScore } from '../components/Badges.jsx';
+import { CatBadge, KycBadge, Stars, StatusPill, TrustScore } from '../components/Badges.jsx';
 import { api } from '../api.js';
-import { fmtDateTime, shortTx, timeAgo, timeLeft } from '../format.js';
+import { createPiPayment } from '../pi.js';
+import { fmtDateTime, isListing, shortTx, timeAgo, timeLeft } from '../format.js';
 
 const amt = (n) => Number(n || 0).toFixed(2);
 
@@ -28,6 +29,20 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
 
   const [simulating, setSimulating] = useState(false);
 
+  // Listing escrow: buy → confirm delivery → review.
+  const [buyOpen, setBuyOpen] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [buyError, setBuyError] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState(null);
+  const [simPaying, setSimPaying] = useState(false);
+  const [simConfirming, setSimConfirming] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState(null);
+
   const quest = quests.find((q) => q.id === id);
   const feeRate = config?.feeRate ?? 0.05;
 
@@ -44,7 +59,7 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
         <span className="empty-icon">
           <Icon name="search" size={22} />
         </span>
-        <h2>Quest not found</h2>
+        <h2>Listing not found</h2>
         <p>It may have been removed, or the link is wrong.</p>
         <Link to="/" className="btn btn-primary">
           Back to Explore
@@ -53,12 +68,34 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
     );
   }
 
+  const listing = isListing(quest);
   const requester = users[quest.requester] || { username: quest.requester };
+  const buyer = quest.buyer ? users[quest.buyer] || { username: quest.buyer } : null;
   const submission = quest.submission;
-  const performer = submission ? users[submission.performer] || { username: submission.performer } : null;
+  const performer = submission
+    ? users[submission.performer] || { username: submission.performer }
+    : null;
   const completion = quest.completion;
   const isRequester = quest.requester === user.username;
   const isPerformer = submission?.performer === user.username;
+  const isBuyer = Boolean(quest.buyer) && quest.buyer === user.username;
+  const reviews = Array.isArray(quest.reviews) ? quest.reviews : [];
+  const myReview = reviews.find((r) => r.reviewer === user.username);
+
+  // The other Pioneer in this completed transaction (the one being reviewed).
+  const counterpart = listing
+    ? isRequester
+      ? quest.buyer
+      : isBuyer
+        ? quest.requester
+        : null
+    : isRequester
+      ? submission?.performer
+      : isPerformer
+        ? quest.requester
+        : null;
+  const canReview =
+    quest.status === 'completed' && Boolean(counterpart) && !myReview;
 
   const imageUrlPreview = /^(https?:\/\/|\/uploads\/)[^\s]+$/i.test(imageUrl.trim())
     ? imageUrl.trim()
@@ -152,12 +189,160 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
     }
   };
 
-  const escrowLabel =
-    quest.status === 'completed'
+  // ── Listing escrow actions ──────────────────────────────────────────
+
+  const handleReserveDemo = async () => {
+    setBuying(true);
+    setBuyError(null);
+    try {
+      await new Promise((r) => setTimeout(r, 900));
+      await api.reserveQuest(quest.id, {
+        buyer: user.username,
+        payment: { mode: 'demo' },
+      });
+      await refresh();
+      setBuyOpen(false);
+      setBuying(false);
+      notify(
+        `Escrow locked! ${amt(quest.rewardPi)} π is held until you confirm you received the item or service.`
+      );
+    } catch (err) {
+      setBuyError(err.message);
+      setBuying(false);
+    }
+  };
+
+  const handleReservePi = async () => {
+    setBuying(true);
+    setBuyError(null);
+    try {
+      await createPiPayment({
+        amount: Number(quest.rewardPi),
+        memo: `Pi Local Quest escrow: ${quest.title.slice(0, 60)}`,
+        metadata: { kind: 'listing_escrow', questId: quest.id, category: quest.category },
+        onReadyForServerApproval: async (paymentId) => {
+          await api.piApprove(paymentId);
+        },
+        onReadyForServerCompletion: async (paymentId, txid) => {
+          try {
+            await api.reserveQuest(quest.id, {
+              buyer: user.username,
+              payment: { mode: 'pi', paymentId, txid },
+            });
+            await refresh();
+            setBuyOpen(false);
+            setBuying(false);
+            notify(
+              `Escrow locked! ${amt(quest.rewardPi)} π is held until you confirm you received the item or service.`
+            );
+          } catch (err) {
+            setBuyError(err.message);
+            setBuying(false);
+          }
+        },
+        onCancel: () => {
+          setBuying(false);
+          setBuyError('Payment was cancelled in Pi Browser. Nothing was charged.');
+        },
+        onError: (err) => {
+          setBuying(false);
+          setBuyError(err?.message || 'Pi payment failed. Please try again.');
+        },
+      });
+    } catch (err) {
+      setBuying(false);
+      setBuyError(err?.message || 'Could not start the Pi payment.');
+    }
+  };
+
+  const handleConfirmDelivery = async () => {
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      const res = await api.confirmDelivery(quest.id, user.username);
+      await refresh();
+      setConfirmOpen(false);
+      setConfirming(false);
+      notify(
+        `Released ${amt(res.netPi)} π to @${res.seller.username} · 5% platform fee ${amt(res.feePi)} π. Leave a review to build their trust score!`
+      );
+    } catch (err) {
+      setConfirmError(err.message);
+      setConfirming(false);
+    }
+  };
+
+  const handleSimulatePurchase = async () => {
+    setSimPaying(true);
+    try {
+      const res = await api.simulatePurchase(quest.id, user.username);
+      await refresh();
+      notify(
+        `@${res.buyer.username} paid ${amt(quest.rewardPi)} π into Pi escrow — hand over the item or service, then confirm delivery to finish the demo.`
+      );
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSimPaying(false);
+    }
+  };
+
+  const handleSimulateConfirm = async () => {
+    if (!quest.buyer) return;
+    setSimConfirming(true);
+    try {
+      const res = await api.confirmDelivery(quest.id, quest.buyer);
+      await refresh();
+      notify(
+        `Demo buyer @${quest.buyer} confirmed delivery — ${amt(res.netPi)} π released to @${res.seller.username}.`
+      );
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSimConfirming(false);
+    }
+  };
+
+  const handleSubmitReview = async (ev) => {
+    ev.preventDefault();
+    if (reviewComment.trim().length < 3) {
+      setReviewError('Write a short review comment (3+ characters).');
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewError(null);
+    try {
+      const res = await api.reviewQuest(quest.id, {
+        reviewer: user.username,
+        rating,
+        comment: reviewComment.trim(),
+      });
+      await refresh();
+      setReviewComment('');
+      setReviewSubmitting(false);
+      notify(
+        `Verified review posted — @${res.reviewee.username} is now rated ${Number(res.reviewee.rating).toFixed(1)}★ · Trust ${res.reviewee.trustScore}/100.`
+      );
+    } catch (err) {
+      setReviewError(err.message);
+      setReviewSubmitting(false);
+    }
+  };
+
+  const escrowLabel = listing
+    ? quest.status === 'completed'
+      ? 'Escrow released to seller'
+      : quest.status === 'escrow_locked'
+        ? 'Pi locked in escrow · awaiting confirmation'
+        : 'Escrow protected · buyer pays into escrow'
+    : quest.status === 'completed'
       ? 'Released to Pioneer'
       : quest.status === 'in_review'
         ? 'Held in escrow · awaiting your approval'
         : 'Held in escrow';
+
+  const listingState =
+    quest.status === 'completed' ? 'Sold' : quest.status === 'escrow_locked' ? 'Reserved' : 'Available';
 
   return (
     <div className="page detail-page">
@@ -175,6 +360,11 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
         <div className="detail-badges">
           <CatBadge category={quest.category} />
           <StatusPill status={quest.status} />
+          {listing && quest.status === 'open' && (
+            <span className="escrow-flag on-hero">
+              <Icon name="shield" size={11} strokeWidth={2.4} /> Pi Escrow
+            </span>
+          )}
           {quest.urgent && quest.status === 'open' && (
             <span className="urgent-flag">
               <Icon name="zap" size={11} strokeWidth={2.4} /> Urgent
@@ -186,7 +376,7 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
           <div className="detail-reward">
             <span className="detail-pi">π</span>
             <strong>{amt(quest.rewardPi)}</strong>
-            <span className="detail-reward-label">reward</span>
+            <span className="detail-reward-label">{listing ? 'price' : 'reward'}</span>
           </div>
           <div className="detail-reward-meta">
             <span>
@@ -195,7 +385,11 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
             </span>
             <span>
               <Icon name="clock" size={13} />{' '}
-              {quest.status === 'completed' ? 'Completed' : timeLeft(quest.expiresAt)}
+              {quest.status === 'completed'
+                ? 'Completed'
+                : listing && quest.status === 'escrow_locked'
+                  ? 'Reserved — awaiting confirmation'
+                  : timeLeft(quest.expiresAt)}
             </span>
           </div>
         </div>
@@ -203,7 +397,13 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
 
       {/* ── Description + facts ──────────────────────────────────── */}
       <section className="card detail-desc-card">
-        <h2 className="card-title">What the requester needs</h2>
+        <h2 className="card-title">
+          {listing
+            ? quest.category === 'used-item'
+              ? 'About this item'
+              : 'About this skill'
+            : 'What the requester needs'}
+        </h2>
         <p className="detail-desc">{quest.description}</p>
         <div className="facts-grid">
           <div className="fact">
@@ -211,7 +411,7 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
               <Icon name="pin" size={15} />
             </span>
             <div>
-              <small>Location</small>
+              <small>{listing ? 'Pickup / meetup' : 'Location'}</small>
               <strong>{quest.region}</strong>
             </div>
           </div>
@@ -229,23 +429,29 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
               <Icon name="clock" size={15} />
             </span>
             <div>
-              <small>Est. effort</small>
+              <small>{listing ? 'Meetup / session' : 'Est. effort'}</small>
               <strong>~{quest.estimatedMinutes} min</strong>
             </div>
           </div>
           <div className="fact">
             <span className="fact-icon">
-              <Icon name="globe" size={15} />
+              <Icon name={listing ? 'tag' : 'globe'} size={15} />
             </span>
             <div>
-              <small>Deadline</small>
-              <strong>{quest.status === 'completed' ? 'Closed' : timeLeft(quest.expiresAt)}</strong>
+              <small>{listing ? 'Status' : 'Deadline'}</small>
+              <strong>
+                {listing
+                  ? listingState
+                  : quest.status === 'completed'
+                    ? 'Closed'
+                    : timeLeft(quest.expiresAt)}
+              </strong>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── Requester ────────────────────────────────────────────── */}
+      {/* ── Seller / Requester ───────────────────────────────────── */}
       <section className="card person-card">
         <div className="person-top">
           <Avatar user={requester} size={44} />
@@ -257,15 +463,212 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
             <span className="person-meta">
               {requester.country || 'Pi Network'} · {requester.completedQuests ?? 0} quests done
               {requester.rating ? ` · ★ ${Number(requester.rating).toFixed(1)}` : ''}
+              {requester.ratingCount ? ` (${requester.ratingCount})` : ''}
             </span>
           </div>
-          <span className="person-role">Requester</span>
+          <span className="person-role">{listing ? 'Seller' : 'Requester'}</span>
         </div>
         <TrustScore value={requester.trustScore || 0} />
       </section>
 
-      {/* ── OPEN: submit proof (or waiting for requester) ────────── */}
-      {quest.status === 'open' &&
+      {/* ── Buyer (listings) ─────────────────────────────────────── */}
+      {listing && buyer && (
+        <section className="card person-card">
+          <div className="person-top">
+            <Avatar user={buyer} size={44} />
+            <div className="person-info">
+              <div className="person-name-row">
+                <strong>@{buyer.username}</strong>
+                {buyer.kycVerified && <KycBadge compact />}
+              </div>
+              <span className="person-meta">
+                {buyer.country || 'Pi Network'} · {buyer.completedQuests ?? 0} quests done
+                {buyer.rating ? ` · ★ ${Number(buyer.rating).toFixed(1)}` : ''}
+                {buyer.ratingCount ? ` (${buyer.ratingCount})` : ''}
+              </span>
+            </div>
+            <span className="person-role buyer">Buyer</span>
+          </div>
+          <TrustScore value={buyer.trustScore || 0} />
+        </section>
+      )}
+
+      {/* ── LISTING · OPEN: buy with escrow (or demo helper for seller) ── */}
+      {listing && quest.status === 'open' && (
+        isRequester ? (
+          <section className="card waiting-card">
+            <span className="waiting-icon">
+              <Icon name="tag" size={22} />
+            </span>
+            <h2>Your listing is live</h2>
+            <p>
+              When a Pioneer buys, their <strong>{amt(quest.rewardPi)} π</strong> is locked in Pi
+              escrow. Hand over the item or deliver the service, then the buyer confirms delivery to
+              release the Pi — minus the 5% platform fee — to your wallet.
+            </p>
+            {mode === 'demo' && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-block"
+                  onClick={handleSimulatePurchase}
+                  disabled={simPaying}
+                >
+                  {simPaying ? (
+                    <>
+                      <span className="spinner dark" /> A demo buyer is paying…
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="sparkles" size={15} /> Simulate Escrow Purchase
+                    </>
+                  )}
+                </button>
+                <p className="tiny-note">
+                  Demo Pioneer Mode helper — a KYC-verified sample Pioneer pays{' '}
+                  {amt(quest.rewardPi)} π into escrow so you can try the full listing → escrow →
+                  confirm → review loop on your own.
+                </p>
+              </>
+            )}
+          </section>
+        ) : (
+          <section className="card buy-card">
+            <div className="card-head">
+              <span className="card-head-icon">
+                <Icon name="shield" size={17} />
+              </span>
+              <div>
+                <h2>Buy safely with Pi escrow</h2>
+                <p>
+                  Your π is held by Pi Local Quest and released to the seller only after you confirm
+                  you received it.
+                </p>
+              </div>
+            </div>
+            <div className="breakdown">
+              <div>
+                <span>You pay into escrow</span>
+                <strong>{amt(breakdown.reward)} π</strong>
+              </div>
+              <div>
+                <span>Platform fee (5%) — deducted from the seller on release</span>
+                <span>−{amt(breakdown.fee)} π</span>
+              </div>
+              <div className="total">
+                <span>Seller receives when you confirm</span>
+                <strong>{amt(breakdown.net)} π</strong>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-gold btn-lg btn-block"
+              onClick={() => {
+                setBuyError(null);
+                setBuyOpen(true);
+              }}
+            >
+              <Icon name="lock" size={17} strokeWidth={2.4} /> Buy with Pi Escrow ·{' '}
+              {amt(breakdown.reward)} π
+            </button>
+            {mode === 'demo' && Number(user.balancePi || 0) < breakdown.reward && (
+              <div className="form-error" role="alert">
+                <Icon name="info" size={15} /> Your demo balance is {amt(user.balancePi)} π — this
+                listing costs {amt(breakdown.reward)} π.
+              </div>
+            )}
+            <p className="tiny-note">
+              Escrow protects both sides: the seller hands over the item or skill knowing the Pi is
+              already locked, and you release it only when you are satisfied.
+            </p>
+          </section>
+        )
+      )}
+
+      {/* ── LISTING · ESCROW LOCKED: confirm delivery & release ──── */}
+      {listing && quest.status === 'escrow_locked' && (
+        <section className="card escrow-live-card">
+          <div className="card-head">
+            <span className="card-head-icon">
+              <Icon name="lock" size={17} />
+            </span>
+            <div>
+              <h2>Pi locked in escrow</h2>
+              <p>
+                @{quest.buyer} paid <strong>{amt(quest.rewardPi)} π</strong> into escrow{' '}
+                {timeAgo(quest.escrow?.lockedAt || quest.escrowTx)}. The seller hands over the item
+                or service; the Pi is released when the buyer confirms delivery.
+              </p>
+            </div>
+          </div>
+          <div className="breakdown">
+            <div>
+              <span>Held in escrow</span>
+              <strong>{amt(breakdown.reward)} π</strong>
+            </div>
+            <div>
+              <span>Platform fee (5%)</span>
+              <span>−{amt(breakdown.fee)} π</span>
+            </div>
+            <div className="total">
+              <span>Seller receives on confirmation</span>
+              <strong>{amt(breakdown.net)} π</strong>
+            </div>
+            <div>
+              <span>Escrow transaction</span>
+              <code title={quest.escrowTx}>{shortTx(quest.escrowTx)}</code>
+            </div>
+          </div>
+          {isBuyer ? (
+            <button
+              type="button"
+              className="btn btn-gold btn-lg btn-block"
+              onClick={() => {
+                setConfirmError(null);
+                setConfirmOpen(true);
+              }}
+            >
+              <Icon name="check" size={17} strokeWidth={2.6} /> Confirm &amp; Release Pi
+            </button>
+          ) : isRequester && mode === 'demo' ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-soft btn-block"
+                onClick={handleSimulateConfirm}
+                disabled={simConfirming}
+              >
+                {simConfirming ? (
+                  <>
+                    <span className="spinner dark" /> Confirming as @{quest.buyer}…
+                  </>
+                ) : (
+                  <>
+                    <Icon name="sparkles" size={15} /> Demo: simulate buyer confirmation
+                  </>
+                )}
+              </button>
+              <p className="tiny-note">
+                Demo Pioneer Mode helper — the sample buyer confirms delivery so you can see the Pi
+                settle to your wallet and try the review flow.
+              </p>
+            </>
+          ) : (
+            <div className="info-strip">
+              <Icon name="info" size={16} />
+              <span>
+                {isRequester
+                  ? `Waiting for @${quest.buyer} to confirm delivery and release ${amt(breakdown.net)} π to your wallet.`
+                  : `Waiting for @${quest.buyer} to confirm delivery.`}
+              </span>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ── QUEST · OPEN: submit proof (or waiting for requester) ── */}
+      {!listing &&
+        quest.status === 'open' &&
         (isRequester ? (
           <section className="card waiting-card">
             <span className="waiting-icon">
@@ -413,8 +816,8 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
           </section>
         ))}
 
-      {/* ── IN REVIEW: show proof + approve ──────────────────────── */}
-      {quest.status === 'in_review' && submission && (
+      {/* ── QUEST · IN REVIEW: show proof + approve ──────────────── */}
+      {!listing && quest.status === 'in_review' && submission && (
         <>
           <section className="card submission-card">
             <div className="card-head">
@@ -514,31 +917,42 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
           <div className="receipt-badge">
             <Icon name="check" size={28} strokeWidth={2.8} />
           </div>
-          <h2>Quest completed</h2>
+          <h2>{listing ? 'Sale completed' : 'Quest completed'}</h2>
           <p>
-            @{quest.requester} approved the proof and released the reward
-            {completion.netPi ? ` to @${submission?.performer}.` : '.'}
+            {listing
+              ? `@${completion.confirmedBy || quest.buyer} confirmed delivery and released ${amt(
+                  completion.netPi
+                )} π to @${quest.requester}.`
+              : `@${quest.requester} approved the proof and released the reward${
+                  completion.netPi ? ` to @${submission?.performer}.` : '.'
+                }`}
           </p>
 
           <div className="receipt-rows">
             <div>
               <span>Released to</span>
-              <strong>@{submission?.performer || 'Pioneer'}</strong>
+              <strong>@{listing ? quest.requester : submission?.performer || 'Pioneer'}</strong>
             </div>
+            {listing && completion.confirmedBy && (
+              <div>
+                <span>Confirmed by</span>
+                <strong>@{completion.confirmedBy}</strong>
+              </div>
+            )}
             <div>
-              <span>Reward</span>
-              <strong>{amt(completion.netPi + completion.feePi)} π</strong>
+              <span>{listing ? 'Price' : 'Reward'}</span>
+              <strong>{amt(Number(completion.netPi || 0) + Number(completion.feePi || 0))} π</strong>
             </div>
             <div>
               <span>Platform fee (5%)</span>
               <span>−{amt(completion.feePi)} π</span>
             </div>
             <div className="total">
-              <span>Pioneer received</span>
+              <span>{listing ? 'Seller received' : 'Pioneer received'}</span>
               <strong>{amt(completion.netPi)} π</strong>
             </div>
             <div>
-              <span>Approved</span>
+              <span>{listing ? 'Confirmed' : 'Approved'}</span>
               <span>{fmtDateTime(completion.approvedAt)}</span>
             </div>
             <div>
@@ -566,8 +980,109 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
           )}
 
           <Link to="/" className="btn btn-primary btn-block">
-            Explore more quests <Icon name="forward" size={15} />
+            Explore more <Icon name="forward" size={15} />
           </Link>
+        </section>
+      )}
+
+      {/* ── Verified escrow reviews (completed quests & sales) ───── */}
+      {quest.status === 'completed' && (
+        <section className="card reviews-card">
+          <div className="card-head">
+            <span className="card-head-icon gold">
+              <Icon name="star" size={17} />
+            </span>
+            <div>
+              <h2>Verified Escrow Reviews</h2>
+              <p>Only the two Pioneers in this completed escrow transaction can leave a review.</p>
+            </div>
+          </div>
+
+          {reviews.length > 0 && (
+            <div className="review-list">
+              {reviews.map((r) => (
+                <article key={r.id} className="review-item">
+                  <div className="review-top">
+                    <Avatar user={users[r.reviewer] || { username: r.reviewer }} size={34} />
+                    <div className="review-who">
+                      <strong>
+                        @{r.reviewer} <span className="review-arrow">→</span> @{r.reviewee}
+                      </strong>
+                      <span className="review-meta">
+                        <span className="verified-tag">
+                          <Icon name="shield" size={11} strokeWidth={2.4} /> Verified Escrow Review
+                        </span>{' '}
+                        · {timeAgo(r.createdAt)}
+                      </span>
+                    </div>
+                    <Stars rating={r.rating} />
+                  </div>
+                  <p className="review-comment">{r.comment}</p>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {reviews.length === 0 && !canReview && (
+            <p className="tiny-note">No reviews yet for this transaction.</p>
+          )}
+
+          {canReview && (
+            <form className="review-form" onSubmit={handleSubmitReview}>
+              <label htmlFor="review-comment">Review @{counterpart}</label>
+              <div className="star-pick" role="radiogroup" aria-label="Rating out of 5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={rating === n}
+                    aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                    className={`star-btn${n <= rating ? ' active' : ''}`}
+                    onClick={() => setRating(n)}
+                  >
+                    <Icon name="star" size={22} strokeWidth={2} />
+                  </button>
+                ))}
+                <span className="star-pick-val">{rating}.0 / 5</span>
+              </div>
+              <textarea
+                id="review-comment"
+                rows={3}
+                maxLength={600}
+                value={reviewComment}
+                onChange={(e) => {
+                  setReviewComment(e.target.value);
+                  if (reviewError) setReviewError(null);
+                }}
+                placeholder={
+                  listing
+                    ? 'How was the item or service, and how smooth was the handover?'
+                    : 'How was the proof and communication from this Pioneer?'
+                }
+              />
+              {reviewError && (
+                <div className="form-error" role="alert">
+                  <Icon name="info" size={15} /> {reviewError}
+                </div>
+              )}
+              <button
+                type="submit"
+                className="btn btn-primary btn-block"
+                disabled={reviewSubmitting}
+              >
+                {reviewSubmitting ? (
+                  <>
+                    <span className="spinner" /> Posting review…
+                  </>
+                ) : (
+                  <>
+                    <Icon name="send" size={15} /> Post Verified Review
+                  </>
+                )}
+              </button>
+            </form>
+          )}
         </section>
       )}
 
@@ -575,14 +1090,24 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
         <div className="escrow-note">
           <Icon name="shield" size={16} />
           <span>
-            <strong>Escrow protected.</strong> {amt(quest.rewardPi)} π is held by Pi Local Quest
-            until the requester approves the proof. A 5% platform fee is deducted from the reward
-            on release.
+            {listing ? (
+              <>
+                <strong>Escrow protected.</strong> {amt(quest.rewardPi)} π is held by Pi Local Quest
+                from the moment the buyer pays until they confirm delivery. A 5% platform fee is
+                deducted from the sale on release.
+              </>
+            ) : (
+              <>
+                <strong>Escrow protected.</strong> {amt(quest.rewardPi)} π is held by Pi Local Quest
+                until the requester approves the proof. A 5% platform fee is deducted from the reward
+                on release.
+              </>
+            )}
           </span>
         </div>
       )}
 
-      {/* ── Approve confirmation sheet ───────────────────────────── */}
+      {/* ── Approve confirmation sheet (quests) ──────────────────── */}
       <Sheet
         open={approveOpen}
         onClose={() => !approving && setApproveOpen(false)}
@@ -645,6 +1170,168 @@ export default function QuestDetailPage({ boot, mode, refresh, notify }) {
         {approveError && (
           <div className="form-error" role="alert">
             <Icon name="info" size={15} /> {approveError}
+          </div>
+        )}
+      </Sheet>
+
+      {/* ── Buy with Pi escrow sheet (listings) ──────────────────── */}
+      <Sheet
+        open={buyOpen && listing}
+        onClose={() => !buying && setBuyOpen(false)}
+        dismissable={!buying}
+        title={mode === 'demo' ? 'Pi Escrow · Demo' : 'Pi Escrow Payment'}
+        subtitle={
+          mode === 'demo'
+            ? 'Simulated Pi wallet sheet — no real Pi moves.'
+            : 'Confirm the payment in the Pi Browser sheet.'
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={buying}
+              onClick={() => setBuyOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-gold"
+              disabled={buying}
+              onClick={mode === 'demo' ? handleReserveDemo : handleReservePi}
+            >
+              {buying ? (
+                <>
+                  <span className="spinner" />
+                  {mode === 'demo' ? 'Locking Pi in escrow…' : 'Opening Pi Browser…'}
+                </>
+              ) : (
+                <>
+                  <Icon name="lock" size={16} strokeWidth={2.4} />
+                  {mode === 'demo'
+                    ? `Confirm ${amt(breakdown.reward)} π into escrow`
+                    : `Pay ${amt(breakdown.reward)} π with Pi`}
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        <div className="pay-amount">
+          <span className="pay-pi">π</span>
+          <strong>{amt(breakdown.reward)}</strong>
+          <small>held in escrow</small>
+        </div>
+        <div className="pay-rows">
+          <div>
+            <span>Listing</span>
+            <strong>{quest.title}</strong>
+          </div>
+          <div>
+            <span>From</span>
+            <strong>
+              @{user.username} {mode === 'demo' ? '· demo wallet' : '· Pi Wallet'}
+            </strong>
+          </div>
+          <div>
+            <span>To</span>
+            <strong>Pi Local Quest Escrow</strong>
+          </div>
+          <div>
+            <span>Seller receives on confirmation</span>
+            <strong>{amt(breakdown.net)} π (after 5% fee)</strong>
+          </div>
+          <div>
+            <span>Balance after</span>
+            <strong>
+              {mode === 'demo'
+                ? `${amt(Number(user.balancePi || 0) - breakdown.reward)} π`
+                : 'Updated on Pi Network'}
+            </strong>
+          </div>
+        </div>
+        <div className="pay-note">
+          <Icon name="shield" size={14} />{' '}
+          {mode === 'demo'
+            ? 'Demo Pioneer Mode simulates the Pi payment sheet. The π stays locked in escrow until you confirm delivery.'
+            : 'Pi.createPayment() → server approval (/api/pi/approve) → you sign in Pi Browser → server completion → escrow locked.'}
+        </div>
+        {buyError && (
+          <div className="form-error" role="alert">
+            <Icon name="info" size={15} /> {buyError}
+          </div>
+        )}
+      </Sheet>
+
+      {/* ── Confirm delivery sheet (listings) ────────────────────── */}
+      <Sheet
+        open={confirmOpen && listing}
+        onClose={() => !confirming && setConfirmOpen(false)}
+        dismissable={!confirming}
+        title="Confirm delivery & release Pi?"
+        subtitle="Releasing sends the Pi to the seller. It cannot be reversed."
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={confirming}
+              onClick={() => setConfirmOpen(false)}
+            >
+              Not yet
+            </button>
+            <button
+              type="button"
+              className="btn btn-gold"
+              disabled={confirming}
+              onClick={handleConfirmDelivery}
+            >
+              {confirming ? (
+                <>
+                  <span className="spinner" /> Releasing Pi…
+                </>
+              ) : (
+                <>
+                  <Icon name="check" size={16} strokeWidth={2.6} /> Release {amt(breakdown.net)} π
+                </>
+              )}
+            </button>
+          </>
+        }
+      >
+        <div className="approve-quest-title">{quest.title}</div>
+        <div className="approve-pioneer">
+          <Avatar user={requester} size={36} />
+          <div>
+            <strong>@{requester.username}</strong>
+            <span>
+              {requester.kycVerified ? 'KYC Verified Pioneer' : 'Pioneer'} · Trust{' '}
+              {requester.trustScore ?? '—'}
+            </span>
+          </div>
+        </div>
+        <div className="breakdown">
+          <div>
+            <span>Held in escrow</span>
+            <strong>{amt(breakdown.reward)} π</strong>
+          </div>
+          <div>
+            <span>Platform fee (5%)</span>
+            <span>−{amt(breakdown.fee)} π</span>
+          </div>
+          <div className="total">
+            <span>@{requester.username} receives</span>
+            <strong>{amt(breakdown.net)} π</strong>
+          </div>
+        </div>
+        <p className="sheet-small">
+          Only confirm after you have received the item or service. The seller&apos;s balance and
+          trust profile update instantly.
+        </p>
+        {confirmError && (
+          <div className="form-error" role="alert">
+            <Icon name="info" size={15} /> {confirmError}
           </div>
         )}
       </Sheet>

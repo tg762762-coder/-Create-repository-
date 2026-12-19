@@ -1,9 +1,9 @@
 {
   "name": "pi-local-quest",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Pi Local Quest — a KYC-verified micro quest marketplace for Pi Network (Pi Next Hackathon MVP)",
+  "description": "Pi Local Quest — a KYC-verified micro-quest and neighbourhood marketplace (used goods, skills, two-way Pi escrow, verified reviews) for Pi Network (Pi Next Hackathon MVP)",
   "engines": {
     "node": ">=20.12"
   },

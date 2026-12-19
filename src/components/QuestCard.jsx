@@ -2,15 +2,22 @@ import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import Avatar from './Avatar.jsx';
 import { CatBadge, StatusPill } from './Badges.jsx';
-import { pi, timeAgo } from '../format.js';
+import { isListing, pi, timeAgo } from '../format.js';
 
 export default function QuestCard({ quest, requester }) {
   const user = requester || {};
+  const listing = isListing(quest);
+
   return (
     <Link to={`/quest/${quest.id}`} className="quest-card">
       <div className="qc-top">
         <CatBadge category={quest.category} />
         <div className="qc-top-right">
+          {listing && quest.status === 'open' && (
+            <span className="escrow-flag">
+              <Icon name="shield" size={11} strokeWidth={2.4} /> Escrow
+            </span>
+          )}
           {quest.urgent && quest.status === 'open' && (
             <span className="urgent-flag">
               <Icon name="zap" size={11} strokeWidth={2.4} /> Urgent
@@ -31,9 +38,17 @@ export default function QuestCard({ quest, requester }) {
           <Icon name="languages" size={13} /> {quest.language}
         </span>
         <span className="qc-tag">
-          <Icon name="clock" size={13} /> ~{quest.estimatedMinutes} min
+          <Icon name="clock" size={13} />{' '}
+          {listing ? `Meetup ~${quest.estimatedMinutes} min` : `~${quest.estimatedMinutes} min`}
         </span>
       </div>
+
+      {listing && quest.status === 'escrow_locked' && quest.buyer && (
+        <div className="qc-buyer">
+          <Icon name="lock" size={12} strokeWidth={2.4} />
+          Pi escrow locked by @{quest.buyer} — awaiting delivery confirmation
+        </div>
+      )}
 
       <div className="qc-bottom">
         <div className="qc-user">
@@ -52,7 +67,7 @@ export default function QuestCard({ quest, requester }) {
           </div>
         </div>
         <div className="qc-reward">
-          <span className="qc-reward-label">Reward</span>
+          <span className="qc-reward-label">{listing ? 'Price' : 'Reward'}</span>
           <span className="qc-reward-val">
             <b>π</b>
             {pi(quest.rewardPi)}

@@ -14,6 +14,8 @@ const TABS = [
 ];
 
 function MiniQuest({ quest, tone, showAlert }) {
+  const listing = quest.kind === 'listing';
+  const shownAmount = listing ? quest.rewardPi : (quest.completion?.netPi ?? quest.rewardPi);
   return (
     <Link to={`/quest/${quest.id}`} className="mini-quest">
       <div className="mini-quest-top">
@@ -27,12 +29,18 @@ function MiniQuest({ quest, tone, showAlert }) {
         </span>
         <span className={`mini-quest-reward ${tone || ''}`}>
           {tone === 'in' ? '+' : ''}
-          {amt(quest.completion?.netPi ?? quest.rewardPi)} π
+          {amt(shownAmount)} π
         </span>
       </div>
       {showAlert && quest.status === 'in_review' && (
         <span className="mini-quest-alert">
           <Icon name="badge" size={12} /> 1 proof awaiting your approval
+        </span>
+      )}
+      {showAlert && quest.status === 'escrow_locked' && quest.buyer && (
+        <span className="mini-quest-alert">
+          <Icon name="lock" size={12} /> Pi locked in escrow by @{quest.buyer} — awaiting delivery
+          confirmation
         </span>
       )}
     </Link>
@@ -219,7 +227,13 @@ export default function WalletPage({ boot, mode }) {
             ledger.map((l) => (
               <div key={l.id} className="ledger-item">
                 <span className={`ledger-icon ${l.amountPi >= 0 ? 'plus' : 'minus'}`}>
-                  <Icon name={l.type === 'earning' ? 'arrowDown' : 'lock'} size={16} strokeWidth={2.3} />
+                  <Icon
+                    name={
+                      l.type === 'earning' ? 'arrowDown' : l.type === 'purchase' ? 'tag' : 'lock'
+                    }
+                    size={16}
+                    strokeWidth={2.3}
+                  />
                 </span>
                 <div className="ledger-info">
                   {l.questId ? (

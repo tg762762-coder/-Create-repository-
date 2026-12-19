@@ -2906,3 +2906,338 @@ a.ledger-title:hover {
     scroll-behavior: auto;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   v1.1 — Marketplace listings (used goods · skills), two-way Pi escrow
+   and verified escrow reviews
+   ════════════════════════════════════════════════════════════════════ */
+
+/* category colour tokens for the two marketplace categories */
+.cat-used-item {
+  --cat: #b7791f;
+  --cat-ink: #92620a;
+  --cat-bg: #fdf0d5;
+}
+.cat-skill-trade {
+  --cat: #b0356d;
+  --cat-ink: #a02f63;
+  --cat-bg: #fce7f1;
+}
+
+/* detail hero gradients */
+.detail-hero.dh-used-item {
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgba(255, 214, 130, 0.46) 0%, transparent 56%),
+    linear-gradient(145deg, #7f5a0e 0%, #5f4208 58%, #3f2c05 100%);
+}
+.detail-hero.dh-skill-trade {
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgba(255, 150, 205, 0.45) 0%, transparent 56%),
+    linear-gradient(145deg, #82275a 0%, #621c43 58%, #420f2c 100%);
+}
+
+/* escrow locked status */
+.st-escrow_locked {
+  background: #e5eeff;
+  color: #2450a6;
+}
+
+/* small "Escrow" flag on listing cards */
+.escrow-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: #e5eeff;
+  color: #2450a6;
+  white-space: nowrap;
+}
+.detail-hero .escrow-flag {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.qc-buyer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #eef4ff;
+  border: 1px solid #d7e4fb;
+  color: #2450a6;
+  font-size: 11.3px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* feed: type tabs (All · Quests & Help · Used Goods · Skills) */
+.kind-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 12px -16px 0;
+  padding: 2px 16px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kind-tabs::-webkit-scrollbar {
+  display: none;
+}
+.kind-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #e6dcf0;
+  background: #fff;
+  color: #5c4e70;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: all 0.15s;
+}
+.kind-tab.active {
+  background: var(--purple);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 14px -6px rgba(91, 44, 131, 0.5);
+}
+.kind-tab.kind-used-item.active {
+  background: #92620a;
+  box-shadow: 0 6px 14px -6px rgba(146, 98, 10, 0.5);
+}
+.kind-tab.kind-skill-trade.active {
+  background: #a02f63;
+  box-shadow: 0 6px 14px -6px rgba(160, 47, 99, 0.5);
+}
+
+/* 4-way status filter (Open · In Review · Escrow Locked · Completed) */
+.segmented.seg-4 .seg-btn {
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 2px;
+  font-size: 10.8px;
+  line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+}
+.segmented.seg-4 .seg-btn > span:first-child {
+  font-weight: 800;
+}
+
+/* post page: Post a Quest (Bounty) ↔ List Item / Skill (Escrow Sale) */
+.kind-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.kind-switch-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 1.5px solid #e6dcf0;
+  background: #fff;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: all 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.kind-switch-btn > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.kind-switch-btn strong {
+  font-size: 12.4px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.kind-switch-btn small {
+  font-size: 10.3px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.kind-switch-btn.active {
+  border-color: var(--purple);
+  background: var(--purple-50);
+  box-shadow: 0 0 0 3px rgba(91, 44, 131, 0.12);
+  color: var(--purple);
+}
+.kind-switch-btn.active strong {
+  color: var(--purple);
+}
+.kind-switch-btn:nth-child(2).active {
+  border-color: #b7791f;
+  background: #fffaf0;
+  box-shadow: 0 0 0 3px rgba(183, 121, 31, 0.16);
+  color: #92620a;
+}
+.kind-switch-btn:nth-child(2).active strong {
+  color: #7d5307;
+}
+.cat-grid.cat-grid-2 {
+  grid-template-columns: 1fr;
+}
+
+/* buyer role chip + live escrow card */
+.person-role.buyer {
+  background: #e5eeff;
+  color: #2450a6;
+}
+.escrow-live-card .breakdown code {
+  font-size: 11px;
+}
+.escrow-live-card .breakdown > div {
+  align-items: center;
+}
+.buy-card .tiny-note {
+  margin-top: 8px;
+}
+
+/* stars + verified escrow reviews */
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.stars .icon {
+  color: var(--gold);
+  fill: var(--gold);
+}
+.stars .muted {
+  font-weight: 600;
+  color: var(--muted);
+}
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.review-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 11px 12px;
+  background: #fcfbfe;
+}
+.review-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.review-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.review-who strong {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.review-arrow {
+  color: #b7791f;
+}
+.review-meta {
+  font-size: 10px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.verified-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--green-ink);
+  background: var(--green-bg);
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.review-comment {
+  margin-top: 8px;
+  font-size: 12.3px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.review-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.review-form label {
+  font-size: 12.2px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.review-form textarea {
+  width: 100%;
+  border: 1.5px solid #e5dcef;
+  border-radius: 13px;
+  background: #fdfcfe;
+  padding: 11px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  resize: vertical;
+  outline: none;
+}
+.review-form textarea:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(91, 44, 131, 0.12);
+}
+.star-pick {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.star-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  color: #cfc4dd;
+  cursor: pointer;
+  border-radius: 8px;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.star-btn.active {
+  color: var(--gold);
+}
+.star-btn.active .icon {
+  fill: var(--gold);
+}
+.star-pick-val {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-2);
+}

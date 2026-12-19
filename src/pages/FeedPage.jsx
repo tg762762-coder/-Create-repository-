@@ -2,41 +2,80 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import QuestCard from '../components/QuestCard.jsx';
-import { CATEGORIES, STATUSES, STATUS_LABEL, pi } from '../format.js';
+import {
+  CATEGORIES,
+  KIND_TABS,
+  QUEST_CATEGORIES,
+  LISTING_CATEGORIES,
+  STATUSES,
+  STATUS_LABEL,
+  kindMatches,
+  pi,
+} from '../format.js';
+
+function categoriesFor(kindTab) {
+  if (kindTab === 'all') return CATEGORIES;
+  if (kindTab === 'quest') return QUEST_CATEGORIES;
+  return LISTING_CATEGORIES.filter((c) => c.id === kindTab);
+}
 
 export default function FeedPage({ boot, mode }) {
   const { user, quests, users, stats } = boot;
+  const [kindTab, setKindTab] = useState('all');
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('open');
   const [query, setQuery] = useState('');
 
-  const counts = useMemo(() => {
-    const c = { open: 0, in_review: 0, completed: 0 };
-    for (const q of quests) c[q.status] = (c[q.status] || 0) + 1;
-    return c;
-  }, [quests]);
+  const needle = query.trim().toLowerCase();
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+  const baseFiltered = useMemo(() => {
     return quests
+      .filter((q) => kindMatches(q, kindTab))
       .filter((q) => category === 'all' || q.category === category)
-      .filter((q) => q.status === status)
       .filter(
         (q) =>
           !needle ||
-          [q.title, q.description, q.region, q.language, q.requester]
+          [q.title, q.description, q.region, q.language, q.requester, q.buyer]
             .join(' ')
             .toLowerCase()
             .includes(needle)
-      )
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  }, [quests, category, status, query]);
+      );
+  }, [quests, kindTab, category, needle]);
 
-  const hasFilters = category !== 'all' || query.trim() !== '';
+  const counts = useMemo(() => {
+    const c = { open: 0, in_review: 0, escrow_locked: 0, completed: 0 };
+    for (const q of baseFiltered) c[q.status] = (c[q.status] || 0) + 1;
+    return c;
+  }, [baseFiltered]);
+
+  const filtered = useMemo(
+    () =>
+      baseFiltered
+        .filter((q) => q.status === status)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+    [baseFiltered, status]
+  );
+
+  const hasFilters = kindTab !== 'all' || category !== 'all' || query.trim() !== '';
   const clearFilters = () => {
+    setKindTab('all');
     setCategory('all');
     setQuery('');
   };
+
+  const selectKind = (id) => {
+    setKindTab(id);
+    setCategory('all');
+  };
+
+  const headingNoun =
+    kindTab === 'quest'
+      ? 'quests'
+      : kindTab === 'used-item'
+        ? 'used goods'
+        : kindTab === 'skill-trade'
+          ? 'skills'
+          : 'quests & listings';
 
   return (
     <div className="page feed-page">
@@ -48,7 +87,7 @@ export default function FeedPage({ boot, mode }) {
           <div>
             <p className="hero-eyebrow">
               <span className="hero-dot" />
-              Micro quests · Pi Network
+              Local quests · used goods · skills · Pi Network
             </p>
             <h1 className="hero-title">
               Hi, <span>@{user.username}</span>
@@ -59,13 +98,13 @@ export default function FeedPage({ boot, mode }) {
           </span>
         </div>
         <p className="hero-sub">
-          Real Pioneers. Tiny π bounties. Local checks, translations, photos &amp; quick favours —
-          worldwide.
+          Real Pioneers. Tiny π bounties, pre-loved finds &amp; local skills — every deal
+          protected by two-way Pi escrow, worldwide.
         </p>
         <div className="hero-stats">
           <div className="hero-stat">
             <strong>{stats.openQuests}</strong>
-            <span>Open quests</span>
+            <span>Open now</span>
           </div>
           <i className="hero-div" />
           <div className="hero-stat">
@@ -105,8 +144,8 @@ export default function FeedPage({ boot, mode }) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search quests, places, languages…"
-          aria-label="Search quests"
+          placeholder="Search quests, used goods, skills, places…"
+          aria-label="Search Marketplace"
         />
         {query && (
           <button type="button" className="search-clear" onClick={() => setQuery('')} aria-label="Clear search">
@@ -115,8 +154,24 @@ export default function FeedPage({ boot, mode }) {
         )}
       </div>
 
+      {/* ── Type tabs: All · Quests & Help · Used Goods · Skills ─── */}
+      <div className="kind-tabs" role="tablist" aria-label="Marketplace type">
+        {KIND_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={kindTab === t.id}
+            className={`kind-tab kind-${t.id}${kindTab === t.id ? ' active' : ''}`}
+            onClick={() => selectKind(t.id)}
+          >
+            <Icon name={t.icon} size={14} strokeWidth={2.3} /> {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* ── Category filter chips ─────────────────────────────────── */}
-      <div className="chip-scroll" role="tablist" aria-label="Quest categories">
+      <div className="chip-scroll" role="tablist" aria-label="Categories">
         <button
           type="button"
           role="tab"
@@ -126,7 +181,7 @@ export default function FeedPage({ boot, mode }) {
         >
           <Icon name="globe" size={14} /> All
         </button>
-        {CATEGORIES.map((c) => (
+        {categoriesFor(kindTab).map((c) => (
           <button
             key={c.id}
             type="button"
@@ -141,7 +196,7 @@ export default function FeedPage({ boot, mode }) {
       </div>
 
       {/* ── Status segmented control ──────────────────────────────── */}
-      <div className="segmented" role="tablist" aria-label="Quest status">
+      <div className="segmented seg-4" role="tablist" aria-label="Status">
         {STATUSES.map((s) => (
           <button
             key={s.id}
@@ -151,7 +206,7 @@ export default function FeedPage({ boot, mode }) {
             className={`seg-btn${status === s.id ? ' active' : ''}`}
             onClick={() => setStatus(s.id)}
           >
-            {s.label}
+            <span>{s.label}</span>
             <span className="seg-count">{counts[s.id] || 0}</span>
           </button>
         ))}
@@ -159,7 +214,9 @@ export default function FeedPage({ boot, mode }) {
 
       {/* ── List ──────────────────────────────────────────────────── */}
       <div className="list-head">
-        <h2>{STATUS_LABEL[status]} quests</h2>
+        <h2>
+          {STATUS_LABEL[status]} {headingNoun}
+        </h2>
         <span>
           {filtered.length} {filtered.length === 1 ? 'result' : 'results'}
         </span>
@@ -176,11 +233,11 @@ export default function FeedPage({ boot, mode }) {
           <span className="empty-icon">
             <Icon name="search" size={22} />
           </span>
-          <h3>No quests match these filters</h3>
+          <h3>No {headingNoun} match these filters</h3>
           <p>
             {status === 'open'
-              ? 'Try another category or clear your search — or be the first to post one.'
-              : `There are no ${STATUS_LABEL[status].toLowerCase()} quests right now.`}
+              ? 'Try another type or category, or clear your search — or be the first to post one.'
+              : `There are no ${STATUS_LABEL[status].toLowerCase()} ${headingNoun} right now.`}
           </p>
           <div className="empty-actions">
             {hasFilters && (
@@ -189,7 +246,7 @@ export default function FeedPage({ boot, mode }) {
               </button>
             )}
             <Link to="/post" className="btn btn-primary">
-              <Icon name="plus" size={16} /> Post a quest
+              <Icon name="plus" size={16} /> Post or list something
             </Link>
           </div>
         </div>
@@ -200,7 +257,7 @@ export default function FeedPage({ boot, mode }) {
           <Icon name="shield" size={14} /> Privacy Policy
         </Link>
         <span>·</span>
-        <span>Pi Local Quest v1.0</span>
+        <span>Pi Local Quest v1.1</span>
       </footer>
       <p className="disclaimer">
         Independent Pi Network hackathon project — not affiliated with or endorsed by Pi Network.

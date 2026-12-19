@@ -34,10 +34,17 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const DIST_DIR = path.join(__dirname, 'dist');
 
-const CATEGORIES = ['local-check', 'translation', 'photo', 'quick-task'];
-const STATUSES = ['open', 'in_review', 'completed'];
+const QUEST_CATEGORIES = ['local-check', 'translation', 'photo', 'quick-task'];
+const LISTING_CATEGORIES = ['used-item', 'skill-trade'];
+const CATEGORIES = [...QUEST_CATEGORIES, ...LISTING_CATEGORIES];
+const STATUSES = ['open', 'in_review', 'escrow_locked', 'completed'];
 const MIN_REWARD = 0.2;
 const MAX_REWARD = 20;
+
+// A listing (used goods / skill trade) is sold through buyer-funded Pi escrow;
+// a quest (micro bounty) is funded by the requester up front.
+const kindOf = (quest) =>
+  quest?.kind === 'listing' || LISTING_CATEGORIES.includes(quest?.category) ? 'listing' : 'quest';
 
 /* ────────────────────────────── helpers ────────────────────────────── */
 
@@ -98,16 +105,26 @@ function publicUsers(db) {
 function buildStats(db) {
   const open = db.quests.filter((q) => q.status === 'open');
   const inReview = db.quests.filter((q) => q.status === 'in_review');
+  const escrowLocked = db.quests.filter((q) => q.status === 'escrow_locked');
   const completed = db.quests.filter((q) => q.status === 'completed');
+  // Pi is locked while a quest awaits proof/approval, or while a listing is
+  // bought and awaits delivery confirmation.
+  const locked = db.quests.filter(
+    (q) =>
+      (kindOf(q) === 'quest' && (q.status === 'open' || q.status === 'in_review')) ||
+      (kindOf(q) === 'listing' && q.status === 'escrow_locked')
+  );
   const escrowPi = round2(
-    [...open, ...inReview].reduce((sum, q) => sum + Number(q.rewardPi || 0), 0)
+    locked.reduce((sum, q) => sum + Number(q.rewardPi || 0), 0)
   );
   const countries = new Set(
     db.quests.map((q) => (q.region || '').split(',').pop().trim()).filter(Boolean)
   );
   return {
     openQuests: open.length,
+    openListings: open.filter((q) => kindOf(q) === 'listing').length,
     inReviewQuests: inReview.length,
+    escrowLocked: escrowLocked.length,
     completedQuests: completed.length,
     totalQuests: db.quests.length,
     escrowPi,
@@ -220,14 +237,18 @@ app.get('/api/bootstrap', (req, res) => {
 
 app.get('/api/quests', (req, res) => {
   const db = readDb();
-  const { category, status, q } = req.query;
+  const { category, status, q, kind } = req.query;
   let list = db.quests;
   if (category && category !== 'all') list = list.filter((x) => x.category === category);
+  if (kind && kind !== 'all') {
+    if (kind === 'quest' || kind === 'listing') list = list.filter((x) => kindOf(x) === kind);
+    else list = list.filter((x) => x.category === kind);
+  }
   if (status && status !== 'all') list = list.filter((x) => x.status === status);
   if (q) {
     const needle = String(q).toLowerCase();
     list = list.filter((x) =>
-      [x.title, x.description, x.region, x.language, x.requester]
+      [x.title, x.description, x.region, x.language, x.requester, x.buyer]
         .join(' ')
         .toLowerCase()
         .includes(needle)
@@ -257,6 +278,14 @@ app.post('/api/quests', (req, res) => {
   const title = sanitizeStr(b.title, 90);
   const description = sanitizeMultiline(b.description, 1200);
   const category = sanitizeStr(b.category, 30);
+  const isListingCat = LISTING_CATEGORIES.includes(category);
+  const kind = isListingCat ? 'listing' : b.kind === 'listing' ? 'listing' : 'quest';
+  if (b.kind === 'quest' && isListingCat)
+    return fail(
+      res,
+      400,
+      'Used Goods and Skill & Talent are listing categories — pick a quest category or list it as an item/skill.'
+    );
   const region = sanitizeStr(b.region, 60);
   const language = sanitizeStr(b.language, 60) || 'Any language';
   const rewardPi = round2(b.rewardPi);
@@ -265,12 +294,53 @@ app.post('/api/quests', (req, res) => {
   if (title.length < 6) return fail(res, 400, 'Title must be at least 6 characters.');
   if (description.length < 20)
     return fail(res, 400, 'Description must be at least 20 characters.');
-  if (!CATEGORIES.includes(category)) return fail(res, 400, 'Choose a valid category.');
+  if (kind === 'listing' && !LISTING_CATEGORIES.includes(category))
+    return fail(res, 400, 'Choose a valid listing category.');
+  if (kind === 'quest' && !QUEST_CATEGORIES.includes(category))
+    return fail(res, 400, 'Choose a valid category.');
   if (region.length < 2) return fail(res, 400, 'Please add a region or city.');
   if (!Number.isFinite(rewardPi) || rewardPi < MIN_REWARD || rewardPi > MAX_REWARD)
-    return fail(res, 400, `Reward must be between ${MIN_REWARD} and ${MAX_REWARD} π.`);
+    return fail(
+      res,
+      400,
+      `${kind === 'listing' ? 'Price' : 'Reward'} must be between ${MIN_REWARD} and ${MAX_REWARD} π.`
+    );
   if (!Number.isFinite(estimatedMinutes) || estimatedMinutes < 5 || estimatedMinutes > 240)
     return fail(res, 400, 'Estimated time must be between 5 and 240 minutes.');
+
+  const created = nowIso();
+
+  // Listings are free to publish — no Pi moves until a buyer reserves the
+  // listing and pays into escrow (POST /api/quests/:id/reserve).
+  if (kind === 'listing') {
+    requester.postedQuests = Number(requester.postedQuests || 0) + 1;
+    const listing = {
+      id: `q-${crypto.randomBytes(4).toString('hex')}`,
+      kind: 'listing',
+      title,
+      description,
+      category,
+      region,
+      language,
+      rewardPi,
+      estimatedMinutes,
+      status: 'open',
+      requester: requesterName,
+      createdAt: created,
+      expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+      urgent: false,
+      views: 0,
+      escrow: null,
+      buyer: null,
+      escrowTx: null,
+      submission: null,
+      completion: null,
+      reviews: [],
+    };
+    db.quests.unshift(listing);
+    writeDb(db);
+    return res.status(201).json({ quest: listing, user: publicUser(requester) });
+  }
 
   const payment = b.payment && typeof b.payment === 'object' ? b.payment : {};
   const payMode = payment.mode === 'pi' ? 'pi' : 'demo';
@@ -288,9 +358,9 @@ app.post('/api/quests', (req, res) => {
 
   requester.postedQuests = Number(requester.postedQuests || 0) + 1;
 
-  const created = nowIso();
   const quest = {
     id: `q-${crypto.randomBytes(4).toString('hex')}`,
+    kind: 'quest',
     title,
     description,
     category,
@@ -309,8 +379,11 @@ app.post('/api/quests', (req, res) => {
       paymentId: sanitizeStr(payment.paymentId, 80) || newId('demo-pay'),
       txid: sanitizeStr(payment.txid, 80) || newId('demo-tx'),
     },
+    buyer: null,
+    escrowTx: null,
     submission: null,
     completion: null,
+    reviews: [],
   };
   db.quests.unshift(quest);
 
@@ -351,6 +424,12 @@ app.post('/api/quests/:id/submit', (req, res) => {
   if (!quest) return fail(res, 404, 'Quest not found.');
   if (quest.status !== 'open')
     return fail(res, 409, 'This quest is no longer accepting submissions.');
+  if (kindOf(quest) === 'listing')
+    return fail(
+      res,
+      400,
+      'Listings are bought through Pi escrow — proof submission is only for quests.'
+    );
 
   const b = req.body || {};
   const performerName = sanitizeStr(b.performer, 40);
@@ -458,6 +537,8 @@ app.post('/api/quests/:id/simulate-submission', (req, res) => {
   const db = readDb();
   const quest = db.quests.find((q) => q.id === req.params.id);
   if (!quest) return fail(res, 404, 'Quest not found.');
+  if (kindOf(quest) === 'listing')
+    return fail(res, 400, 'Listings are bought through Pi escrow, not proof submissions.');
   if (quest.status !== 'open') return fail(res, 409, 'Quest is not open.');
   const actor = sanitizeStr(req.body?.actor, 40);
   if (actor !== quest.requester)
@@ -491,16 +572,311 @@ app.post('/api/quests/:id/simulate-submission', (req, res) => {
   res.json({ quest, users: publicUsers(db) });
 });
 
+/* ─────────────────── marketplace listing escrow flow ─────────────────── */
+
+// Buyer reserves a listing with Pi escrow: Pi is deducted in Demo mode (or was
+// just paid through Pi.createPayment in Pi Browser), and the listing moves to
+// `escrow_locked` with the buyer and escrow transaction recorded.
+app.post('/api/quests/:id/reserve', (req, res) => {
+  const db = readDb();
+  const quest = db.quests.find((q) => q.id === req.params.id);
+  if (!quest) return fail(res, 404, 'Quest not found.');
+  if (kindOf(quest) !== 'listing')
+    return fail(res, 400, 'Only marketplace listings can be reserved with escrow.');
+  if (quest.status !== 'open')
+    return fail(res, 409, 'This listing is no longer available.');
+
+  const b = req.body || {};
+  const buyerName = sanitizeStr(b.buyer, 40);
+  const buyer = db.users[buyerName];
+  if (!buyer) return fail(res, 404, 'Buyer account not found.');
+  if (buyerName === quest.requester)
+    return fail(res, 400, 'You cannot buy your own listing.');
+  if (!buyer.kycVerified)
+    return fail(res, 403, 'Only KYC-verified Pioneers can pay with escrow.');
+
+  const price = round2(quest.rewardPi);
+  const payment = b.payment && typeof b.payment === 'object' ? b.payment : {};
+  const payMode = payment.mode === 'pi' ? 'pi' : 'demo';
+
+  if (payMode === 'demo' && Number(buyer.balancePi || 0) < price) {
+    return fail(
+      res,
+      400,
+      `Not enough demo balance (${Number(buyer.balancePi || 0).toFixed(2)} π). Lower the price or switch to Pi Browser for a real Pi payment.`
+    );
+  }
+  if (payMode === 'demo') buyer.balancePi = round2(Number(buyer.balancePi || 0) - price);
+
+  const lockedAt = nowIso();
+  const txid = sanitizeStr(payment.txid, 80) || newId('demo_tx');
+  const paymentId = sanitizeStr(payment.paymentId, 80) || newId('demo-pay');
+
+  quest.buyer = buyerName;
+  quest.status = 'escrow_locked';
+  quest.escrow = { mode: payMode, paymentId, txid, lockedAt };
+  quest.escrowTx = txid;
+
+  db.ledger.push({
+    id: newId('l'),
+    username: buyerName,
+    type: 'escrow',
+    direction: 'out',
+    questId: quest.id,
+    questTitle: quest.title,
+    amountPi: -price,
+    status: 'escrow',
+    txid,
+    note: 'Locked in escrow — released to the seller when you confirm delivery',
+    createdAt: lockedAt,
+  });
+
+  if (payMode === 'pi') {
+    db.payments.push({
+      id: paymentId,
+      kind: 'listing_escrow',
+      username: buyerName,
+      questId: quest.id,
+      amountPi: price,
+      txid,
+      createdAt: lockedAt,
+    });
+  }
+
+  writeDb(db);
+  res.json({ quest, buyer: publicUser(buyer), users: publicUsers(db) });
+});
+
+// Buyer confirms they received the item / service → escrow is released to the
+// seller minus the 5% platform fee, and the listing becomes `completed`.
+app.post('/api/quests/:id/confirm-delivery', (req, res) => {
+  const db = readDb();
+  const quest = db.quests.find((q) => q.id === req.params.id);
+  if (!quest) return fail(res, 404, 'Quest not found.');
+  if (kindOf(quest) !== 'listing')
+    return fail(res, 400, 'Only marketplace listings use delivery confirmation.');
+  if (quest.status !== 'escrow_locked')
+    return fail(res, 409, 'This sale is not waiting for delivery confirmation.');
+
+  const actor = sanitizeStr(req.body?.actor, 40);
+  if (!quest.buyer || actor !== quest.buyer)
+    return fail(res, 403, 'Only the buyer can confirm delivery and release Pi.');
+
+  const seller = db.users[quest.requester];
+  const buyer = db.users[quest.buyer];
+  if (!seller || !buyer) return fail(res, 404, 'Trader account not found.');
+
+  const price = round2(quest.rewardPi);
+  const feePi = round2(price * PLATFORM_FEE_RATE);
+  const netPi = round2(price - feePi);
+  const approvedAt = nowIso();
+  const txid = newId('demo_tx');
+
+  seller.balancePi = round2(Number(seller.balancePi || 0) + netPi);
+  seller.earnedPi = round2(Number(seller.earnedPi || 0) + netPi);
+  seller.completedQuests = Number(seller.completedQuests || 0) + 1;
+  buyer.spentPi = round2(Number(buyer.spentPi || 0) + price);
+
+  quest.status = 'completed';
+  quest.completion = {
+    approvedAt,
+    confirmedAt: approvedAt,
+    feePi,
+    netPi,
+    txid,
+    paymentId: quest.escrow?.paymentId || null,
+    confirmedBy: buyer.username,
+    releasedTo: seller.username,
+  };
+
+  db.ledger.push({
+    id: newId('l'),
+    username: seller.username,
+    type: 'earning',
+    direction: 'in',
+    questId: quest.id,
+    questTitle: quest.title,
+    amountPi: netPi,
+    grossPi: price,
+    feePi,
+    status: 'completed',
+    txid,
+    note: `Escrow released by @${buyer.username} · 5% platform fee (${feePi.toFixed(2)} π)`,
+    createdAt: approvedAt,
+  });
+  db.ledger.push({
+    id: newId('l'),
+    username: buyer.username,
+    type: 'purchase',
+    direction: 'out',
+    questId: quest.id,
+    questTitle: quest.title,
+    amountPi: -price,
+    status: 'completed',
+    txid,
+    note: `Escrow released to @${seller.username} · 5% platform fee (${feePi.toFixed(2)} π)`,
+    createdAt: approvedAt,
+  });
+
+  writeDb(db);
+  res.json({
+    quest,
+    feePi,
+    netPi,
+    seller: publicUser(seller),
+    buyer: publicUser(buyer),
+    users: publicUsers(db),
+  });
+});
+
+// Demo Pioneer Mode helper: lets the seller simulate a KYC-verified Pioneer
+// buying their own listing into escrow, so one person can experience the whole
+// list → escrow locked → confirm delivery → review loop.
+app.post('/api/quests/:id/simulate-purchase', (req, res) => {
+  const db = readDb();
+  const quest = db.quests.find((q) => q.id === req.params.id);
+  if (!quest) return fail(res, 404, 'Quest not found.');
+  if (kindOf(quest) !== 'listing')
+    return fail(res, 400, 'Only marketplace listings can be bought.');
+  if (quest.status !== 'open') return fail(res, 409, 'This listing is no longer open.');
+  const actor = sanitizeStr(req.body?.actor, 40);
+  if (actor !== quest.requester)
+    return fail(res, 403, 'Only the seller can simulate a purchase for this listing.');
+
+  const price = round2(quest.rewardPi);
+  const candidates = Object.values(db.users).filter(
+    (u) => u.username !== quest.requester && u.kycVerified && !u.isDemo
+  );
+  const affordable = candidates.filter((u) => Number(u.balancePi || 0) >= price);
+  const pool = affordable.length ? affordable : candidates;
+  if (!pool.length) return fail(res, 409, 'No demo buyer is available for this listing.');
+  const buyer = pool[crypto.randomInt(0, pool.length)];
+
+  const lockedAt = nowIso();
+  const paymentId = newId('demo-pay');
+  const txid = newId('demo_tx');
+  buyer.balancePi = round2(Math.max(0, Number(buyer.balancePi || 0) - price));
+
+  quest.buyer = buyer.username;
+  quest.status = 'escrow_locked';
+  quest.escrow = { mode: 'demo', paymentId, txid, lockedAt, simulated: true };
+  quest.escrowTx = txid;
+
+  db.ledger.push({
+    id: newId('l'),
+    username: buyer.username,
+    type: 'escrow',
+    direction: 'out',
+    questId: quest.id,
+    questTitle: quest.title,
+    amountPi: -price,
+    status: 'escrow',
+    txid,
+    note: 'Locked in escrow — released to the seller when you confirm delivery',
+    createdAt: lockedAt,
+  });
+
+  writeDb(db);
+  res.json({ quest, buyer: publicUser(buyer), users: publicUsers(db) });
+});
+
+/* ──────────────────────── verified escrow reviews ───────────────────── */
+
+// Either side of a completed quest or escrow sale can leave one 1–5★ review
+// of the other. The target's rating, ratingCount and trustScore update.
+app.post('/api/quests/:id/review', (req, res) => {
+  const db = readDb();
+  const quest = db.quests.find((q) => q.id === req.params.id);
+  if (!quest) return fail(res, 404, 'Quest not found.');
+  if (quest.status !== 'completed')
+    return fail(res, 409, 'You can review a transaction once it is completed.');
+
+  const b = req.body || {};
+  const reviewerName = sanitizeStr(b.reviewer, 40);
+  const reviewer = db.users[reviewerName];
+  if (!reviewer) return fail(res, 404, 'Reviewer account not found.');
+
+  const rating = Math.round(Number(b.rating));
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5)
+    return fail(res, 400, 'Rating must be between 1 and 5 stars.');
+  const comment = sanitizeMultiline(b.comment, 600);
+  if (comment.length < 3)
+    return fail(res, 400, 'Write a short review comment (3+ characters).');
+
+  const listing = kindOf(quest) === 'listing';
+  const sellerName = quest.requester;
+  const performerName = quest.submission?.performer || null;
+  const buyerName = quest.buyer || null;
+  const other = (name) => (name && name !== reviewerName ? name : null);
+
+  let revieweeName = null;
+  if (listing) {
+    if (reviewerName === sellerName) revieweeName = other(buyerName);
+    else if (reviewerName === buyerName) revieweeName = other(sellerName);
+  } else {
+    if (reviewerName === sellerName) revieweeName = other(performerName);
+    else if (reviewerName === performerName) revieweeName = other(sellerName);
+  }
+  if (!revieweeName)
+    return fail(
+      res,
+      403,
+      'Only the two Pioneers in this completed transaction can leave a review.'
+    );
+  const reviewee = db.users[revieweeName];
+  if (!reviewee) return fail(res, 404, 'Review target account not found.');
+
+  quest.reviews = Array.isArray(quest.reviews) ? quest.reviews : [];
+  if (quest.reviews.some((r) => r.reviewer === reviewerName))
+    return fail(res, 409, 'You have already reviewed this transaction.');
+
+  const createdAt = nowIso();
+  const review = {
+    id: newId('rev'),
+    reviewer: reviewerName,
+    reviewee: revieweeName,
+    rating,
+    comment,
+    verifiedEscrow: true,
+    createdAt,
+  };
+  quest.reviews.push(review);
+
+  const oldCount = Math.max(0, Number(reviewee.ratingCount) || 0);
+  const oldRating = Number(reviewee.rating) || 0;
+  const newCount = oldCount + 1;
+  const newRating = round2((oldRating * oldCount + rating) / newCount);
+  const trustDelta = { 5: 2, 4: 1, 3: -1, 2: -3, 1: -5 }[rating] ?? 0;
+  const oldTrust = Number(reviewee.trustScore) || 0;
+  reviewee.rating = newRating;
+  reviewee.ratingCount = newCount;
+  reviewee.trustScore = Math.max(0, Math.min(100, Math.round(oldTrust + trustDelta)));
+
+  writeDb(db);
+  res.status(201).json({
+    quest,
+    review,
+    reviewee: publicUser(reviewee),
+    users: publicUsers(db),
+  });
+});
+
 app.get('/api/users/:username', (req, res) => {
   const db = readDb();
   const user = db.users[req.params.username];
   if (!user) return fail(res, 404, 'User not found.');
   const posted = db.quests.filter((q) => q.requester === user.username);
   const performed = db.quests.filter((q) => q.submission?.performer === user.username);
+  const purchased = db.quests.filter((q) => q.buyer === user.username);
+  const reviews = db.quests.flatMap((q) =>
+    (q.reviews || [])
+      .filter((r) => r.reviewee === user.username)
+      .map((r) => ({ ...r, questId: q.id, questTitle: q.title }))
+  );
   const ledger = db.ledger
     .filter((l) => l.username === user.username)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  res.json({ user, posted, performed, ledger });
+  res.json({ user, posted, performed, purchased, reviews, ledger });
 });
 
 /* ───────────────────────── Pi Server API proxy ─────────────────────── */

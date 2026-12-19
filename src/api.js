@@ -36,6 +36,7 @@ export const api = {
 
   getQuest: (id) => request(`/api/quests/${encodeURIComponent(id)}`),
 
+  // Creates a quest (funded by the requester) or a listing (free to publish).
   createQuest: (payload) => request('/api/quests', { method: 'POST', body: payload }),
 
   submitProof: (id, payload) =>
@@ -49,6 +50,26 @@ export const api = {
       method: 'POST',
       body: { actor },
     }),
+
+  // ── Marketplace listing escrow ────────────────────────────────────────
+  reserveQuest: (id, payload) =>
+    request(`/api/quests/${encodeURIComponent(id)}/reserve`, { method: 'POST', body: payload }),
+
+  confirmDelivery: (id, actor) =>
+    request(`/api/quests/${encodeURIComponent(id)}/confirm-delivery`, {
+      method: 'POST',
+      body: { actor },
+    }),
+
+  simulatePurchase: (id, actor) =>
+    request(`/api/quests/${encodeURIComponent(id)}/simulate-purchase`, {
+      method: 'POST',
+      body: { actor },
+    }),
+
+  // ── Verified escrow reviews ───────────────────────────────────────────
+  reviewQuest: (id, payload) =>
+    request(`/api/quests/${encodeURIComponent(id)}/review`, { method: 'POST', body: payload }),
 
   getUser: (username) => request(`/api/users/${encodeURIComponent(username)}`),
 

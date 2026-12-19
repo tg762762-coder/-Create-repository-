@@ -1,8 +1,8 @@
-# Pi Local Quest — Pi Next Hackathon MVP
+# Pi Local Quest — Pi Next Hackathon MVP (v1.1)
 
-> **Tiny π bounties. Real local help. KYC-verified Pioneers only.**
+> **Tiny π bounties. Local goods & skills. KYC-verified Pioneers only. Two-way Pi escrow.**
 
-**Pi Local Quest** is a micro-quest marketplace built for **Pi Network's "Pi Next" hackathon**. KYC-verified Pioneers post small real-world or digital tasks — a local check, a translation, a photo, a quick favour — and lock a tiny Pi reward (`0.2 – 20 π`) in escrow. Another KYC-verified Pioneer anywhere in the world completes it, submits proof, and gets paid in Pi the moment the requester presses **Approve & Release** (5% platform fee).
+**Pi Local Quest** is a neighbourhood quest and marketplace app built for **Pi Network's "Pi Next" hackathon**. KYC-verified Pioneers post small real-world or digital tasks — a local check, a translation, a photo, a quick favour — and lock a tiny Pi reward (`0.2 – 20 π`) in escrow; another Pioneer completes it, submits proof, and gets paid in Pi the moment the requester presses **Approve & Release**. Neighbours can also **list used goods and skills for sale** through **buyer-funded Pi escrow**: the buyer pays into escrow when reserving, and the seller is paid (minus the 5% platform fee) when the buyer confirms delivery. Both sides can then leave a **Verified Escrow Review** that updates the other Pioneer's rating and trust score.
 
 - **Global English UI**, mobile-first (optimised for the Pi Browser at 390 × 844), clean centred layout on desktop.
 - **Pi SDK integrated** (`Pi.init`, `Pi.authenticate`, `Pi.createPayment` + server approval/completion).
@@ -33,24 +33,30 @@ The original logo is at [`public/logo.svg`](public/logo.svg) / [`public/logo.png
 ## Features
 
 ### Quest Feed (`/`)
-- Hero summary: open quests, π locked in escrow, countries.
-- **Category filter**: `All`, `Local Check`, `Translation`, `Photo`, `Quick Task`.
-- **Status filter**: `Open`, `In Review`, `Completed` with live counts.
+- Hero summary: open quests & listings, π locked in escrow, countries.
+- **Type tabs**: `All`, `Quests & Help`, `Used Goods`, `Skills`.
+- **Category filter**: `Local Check`, `Translation`, `Photo`, `Quick Task`, `Used Goods`, `Skill & Talent`.
+- **Status filter**: `Open`, `In Review`, `Escrow Locked`, `Completed` with live counts.
 - Full-text **search** across titles, descriptions, places, languages and usernames.
-- Quest cards show category, status, urgency, reward in π, region, language, estimated time, **KYC Verified** badge, **Trust Score** and requester.
-- 8 realistic seed quests from Pioneers around the world (Seoul, Tokyo, Lagos, Paris, Sydney, Manila, Ulsan…) so the marketplace feels alive on first launch.
+- Quest/listing cards show category, status, urgency, reward or price in π, region, language, estimated time, **KYC Verified** badge, **Trust Score** and poster.
+- 13 realistic seed items (8 quests + 5 used-goods/skill listings: Sony WH-1000XM5, 30-minute Korean conversation practice, bicycle tune-up, Switch Lite in escrow, completed camping stove with reviews) from Pioneers around the world.
 
-### Post Quest (`/post`)
-- Title, detailed description, category tiles, region/city, language, reward `0.2 – 20 π` (number input + slider + quick chips), estimated effort (`5 min – 1 hr`).
-- Live **escrow summary**: reward locked in escrow, platform fee (5%, deducted from the Pioneer on release), what the Pioneer receives, total you pay today, balance after posting.
-- **Pi Payment flow**: in Pi Browser `Pi.createPayment()` opens the native Pi wallet sheet; in Demo Pioneer Mode a simulated Pi payment sheet confirms the escrow. A quest is created only after the payment handshake completes.
+### Post Quest or List Item / Skill (`/post`)
+- Top toggle: **Post a Quest (Bounty)** vs **List Item / Skill (Escrow Sale)**.
+- Quests: reward `0.2 – 20 π` locked in escrow at posting (Demo or `Pi.createPayment`).
+- Listings: free to publish — no payment is taken at posting; the listing goes straight to the feed and the buyer pays into escrow later.
+- Title, detailed description, category tiles, region/city, language, price/reward `0.2 – 20 π` (number input + slider + quick chips), estimated effort / meetup time (`5 min – 1 hr`).
+- Live **escrow summary** showing the 5% platform fee, what the other side receives, and what you pay today.
 
-### Quest Detail & Submit Proof (`/quest/:id`)
-- Full description, facts grid (location, language, effort, deadline), requester card with KYC badge, trust-score bar and rating.
-- **Open (not your quest)** → *Submit Proof* form: result text + photo (file upload up to 3.5 MB, converted and stored under `/uploads`, or a public image URL) with live preview.
-- **Open (your quest)** → escrow status + (Demo mode) **“Demo: simulate a Pioneer submission”** so a single reviewer can experience the full loop.
-- **In Review** → proof card (performer, proof text, proof image) + for the requester an **Approve & Release π** button with a confirmation sheet showing the 5% platform-fee breakdown. Approving credits the performer's balance, earnings and completed-quest count, writes ledger entries and marks the quest Completed.
-- **Completed** → receipt with release breakdown, platform fee, timestamps and transaction IDs, plus the approved proof.
+### Quest Detail, Two-Way Escrow & Reviews (`/quest/:id`)
+- Full description, facts grid (location, language, effort, deadline/availability), seller/requester card with KYC badge, trust-score bar and rating, and (for listings) the buyer card once bought.
+- **Quest · Open (not your quest)** → *Submit Proof* form: result text + photo (file upload up to 3.5 MB or a public image URL) with live preview.
+- **Quest · Open (your quest)** → escrow status + (Demo mode) **“Demo: simulate a Pioneer submission”**.
+- **Quest · In Review** → proof card + **Approve & Release π** with a confirmation sheet showing the 5% platform-fee breakdown.
+- **Listing · Open (not the seller)** → **Buy with Pi Escrow**: breakdown, then a Pi escrow sheet (Demo simulation or `Pi.createPayment` → `POST /api/quests/:id/reserve`) locking the buyer's π and moving the listing to **Escrow Locked**.
+- **Listing · Open (the seller)** → (Demo mode) **Simulate Escrow Purchase** so one person can try the whole listing loop.
+- **Listing · Escrow Locked** → **Confirm & Release Pi** for the buyer (`POST /api/quests/:id/confirm-delivery`), releasing the price minus the 5% platform fee to the seller; Demo sellers get **Demo: simulate buyer confirmation**.
+- **Completed** → receipt with release breakdown, fee, timestamps and transaction IDs, plus **Verified Escrow Reviews** (existing reviews with reviewer → reviewee, stars and “Verified Escrow Review” badge) and a star + comment review form for the two parties. Posting a review (`POST /api/quests/:id/review`) recalculates the other Pioneer's average rating, review count and trust score.
 
 ### My Wallet / Profile (`/wallet`)
 - Pi username, KYC Verified badge, trust score, country, join date and rating.
@@ -75,7 +81,8 @@ The original logo is at [`public/logo.svg`](public/logo.svg) / [`public/logo.png
 ```
 projects/pi-local-quest/
 ├── server.js              Express API + Pi Server API proxy + static SPA host
-├── seed.js                8 realistic seed quests, users, ledger, proof SVG assets
+├── seed.js                13 seed items (8 quests + 5 listings), users, ledger, reviews, proof SVGs
+├── tests/e2e.mjs          76-check API end-to-end test (node tests/e2e.mjs)
 ├── index.html             Vite entry
 ├── vite.config.js         Dev proxy (/api, /uploads → :3000)
 ├── public/
@@ -183,7 +190,7 @@ All use `Authorization: Key ${PI_API_KEY}`. Without a key, each returns a clearl
 4. Register the hosted URL / app in the Developer Portal, open it in Pi Browser, verify: `Pi.authenticate` sign-in → post a quest with a small testnet amount → approve the payment in the Pi wallet → quest appears → submit proof → requester approves.
 5. Only then switch `PI_SANDBOX=false` / `VITE_PI_SANDBOX=false` and rebuild for **Mainnet**.
 
-> Note: escrow & release between Pioneers are tracked in the app ledger; the Pi payment itself is collected from the requester at posting time through `Pi.createPayment` (amount = reward). The platform keeps 5% on release.
+> Note: escrow & release between Pioneers are tracked in the app ledger; the Pi payment itself is collected from the requester at posting time through `Pi.createPayment` (amount = reward). For listings, the buyer pays through `Pi.createPayment` when reserving (`POST /api/quests/:id/reserve`) and the seller is settled when the buyer confirms delivery (`POST /api/quests/:id/confirm-delivery`). The platform keeps 5% on release; reviews are stored on the transaction and update the counterpart's rating and trust score.
 
 ---
 
