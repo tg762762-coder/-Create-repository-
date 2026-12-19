@@ -679,6 +679,15 @@ app.use('/api', (_req, res) => fail(res, 404, 'API route not found.'));
 
 /* ─────────────────────── static SPA + uploads ──────────────────────── */
 
+// Pi domain-ownership verification file. The value is injected from the hosting
+// provider's secret store (PI_VALIDATION_KEY) and never committed to the repo.
+app.get('/validation-key.txt', (_req, res) => {
+  const key = String(process.env.PI_VALIDATION_KEY || '').trim();
+  if (!key) return res.status(404).type('text/plain').send('Not found');
+  res.set('Cache-Control', 'no-store');
+  return res.type('text/plain').send(key);
+});
+
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '1h', fallthrough: true }));
 app.use(express.static(DIST_DIR, { index: false, maxAge: '1h' }));
 

@@ -98,7 +98,7 @@ export default function App() {
               }
             }),
             new Promise((_, reject) =>
-              setTimeout(() => reject(new Error('Pi authentication timed out')), 6000)
+              setTimeout(() => reject(new Error('Pi authentication timed out')), 45000)
             ),
           ]);
           const res = await api.piAuth(auth.accessToken, auth.user);
