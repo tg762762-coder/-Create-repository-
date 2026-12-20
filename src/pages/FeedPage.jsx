@@ -261,7 +261,11 @@ export default function FeedPage({ boot, mode }) {
           <Icon name="doc" size={14} /> Terms of Service
         </Link>
         <span>·</span>
-        <span>Pi Local Quest v1.1</span>
+        <Link to="/about">
+          <Icon name="info" size={14} /> About
+        </Link>
+        <span>·</span>
+        <span>Pi Local Quest v1.2</span>
       </footer>
       <p className="disclaimer">
         Independent Pi Network hackathon project — not affiliated with or endorsed by Pi Network.

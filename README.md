@@ -1,4 +1,4 @@
-# Pi Local Quest — Pi Next Hackathon MVP (v1.1)
+# Pi Local Quest — Pi Next Hackathon MVP (v1.2)
 
 > **Tiny π bounties. Local goods & skills. KYC-verified Pioneers only. Two-way Pi escrow.**
 
@@ -67,7 +67,10 @@ The original logo is at [`public/logo.svg`](public/logo.svg) / [`public/logo.png
 - Full hackathon-ready policy: data collected, Pi SDK & third-party processing, what other Pioneers see, storage/retention, rights, contact and a trademark notice.
 
 ### Terms of Service (`/terms`)
-- Full hackathon-ready terms in the same style as `/privacy`: eligibility & KYC, quests/listings, two-way Pi escrow and the 5% platform fee, user content & prohibited conduct, disputes between Pioneers, disclaimers & limitation of liability, indemnity, termination, changes, governing law and contact (`tg762762@gmail.com`). Linked from the Explore footer, Wallet and Privacy Policy pages.
+- Full hackathon-ready terms in the same style as `/privacy`: eligibility & KYC, quests/listings, two-way Pi escrow and the 5% platform fee, **U2A escrow / A2U payout settlement architecture**, user content & prohibited conduct, disputes between Pioneers, disclaimers & limitation of liability, indemnity, termination, changes, governing law and contact (`tg762762@gmail.com`). Linked from the Explore footer, Wallet and Privacy Policy pages.
+
+### About & How It Works (`/about`)
+- Plain-language Info/About page linked from the Explore footer, Wallet and Terms: what the app does and a transparent explanation of the payment architecture — payments are collected via Pi SDK `createPayment` (User-to-App escrow deposit) and payouts back to a Pioneer's Pi wallet are App-to-User (A2U) payments made under Pi Network's A2U policy through a manual, operator-reviewed settlement procedure (not an automatic transfer).
 
 ---
 
@@ -98,7 +101,7 @@ projects/pi-local-quest/
 │   ├── format.js          Categories, statuses, π/time formatting
 │   ├── styles.css         Mobile-first design system (Pi purple #5B2C83 · gold #F4B400)
 │   ├── components/        Icon, Avatar, Badges, Header, BottomNav, Sheet, QuestCard
-│   └── pages/             FeedPage, PostQuestPage, QuestDetailPage, WalletPage, PrivacyPage
+│   └── pages/             FeedPage, PostQuestPage, QuestDetailPage, WalletPage, PrivacyPage, TermsPage, AboutPage
 ├── screenshots/           README screenshots (390 × 844 @2x)
 ├── data/                  Runtime DB + uploads (re-seeded automatically if missing)
 ├── .env.example
@@ -193,7 +196,7 @@ All use `Authorization: Key ${PI_API_KEY}`. Without a key, each returns a clearl
 4. Register the hosted URL / app in the Developer Portal, open it in Pi Browser, verify: `Pi.authenticate` sign-in → post a quest with a small testnet amount → approve the payment in the Pi wallet → quest appears → submit proof → requester approves.
 5. Only then switch `PI_SANDBOX=false` / `VITE_PI_SANDBOX=false` and rebuild for **Mainnet**.
 
-> Note: escrow & release between Pioneers are tracked in the app ledger; the Pi payment itself is collected from the requester at posting time through `Pi.createPayment` (amount = reward). For listings, the buyer pays through `Pi.createPayment` when reserving (`POST /api/quests/:id/reserve`) and the seller is settled when the buyer confirms delivery (`POST /api/quests/:id/confirm-delivery`). The platform keeps 5% on release; reviews are stored on the transaction and update the counterpart's rating and trust score.
+> Note: the App operates on the Pi SDK `createPayment` flow — User-to-App (U2A) escrow deposits collected from the requester at posting time (or from the buyer when reserving a listing) and approved/completed via the Pi Server API. Escrow release between Pioneers is tracked in the app ledger; the platform keeps 5% on release, and reviews are stored on the transaction and update the counterpart's rating and trust score. Paying an in-app balance out to a Pioneer's Pi wallet is an App-to-User (A2U) payment: the App does not make automatic A2U payouts — settlement follows Pi Network's App-to-User payment policy and any approval required for the App, through a manual, operator-reviewed settlement procedure (see `/about` and `/terms`).
 
 ---
 
@@ -277,7 +280,7 @@ CMD ["npm", "start"]
 
 - Single shared JSON file + local uploads — move to SQLite/Postgres + object storage for production.
 - Identity is keyed by Pi username; production should bind actions to server-verified Pi access tokens / session cookies.
-- Escrow release is recorded in the app ledger; a production version would settle payouts to Pioneer wallets via Pi transactions (or Pi's app-to-user payment features) and add dispute handling / chat.
+- Escrow release is recorded in the app ledger; payouts to Pioneer wallets are App-to-User (A2U) payments that follow Pi Network's A2U policy through a manual, operator-reviewed settlement procedure. A production version would automate A2U settlement once approved and add dispute handling / chat.
 - Real-time updates (currently refresh-on-action), push notifications, quest editing/cancellation and an admin review queue are out of scope for the MVP.
 
 ---

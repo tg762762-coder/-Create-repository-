@@ -9,6 +9,7 @@ const SECTIONS = [
       'Pi Local Quest ("the App", "we", "us", "our") is a micro-quest and neighbourhood marketplace that lets KYC-verified Pi Network Pioneers post and complete small real-world and digital tasks for tiny Pi bounties, and buy or sell used goods and local skills through Pi escrow. These Terms of Service ("Terms") govern your access to and use of the App, including its website, web app inside Pi Browser, and related services.',
       'By accessing or using the App you agree to be bound by these Terms and by our Privacy Policy. If you do not agree, do not use the App.',
       'Pi Local Quest is an independent hackathon project submitted to the Pi Network "Pi Next" hackathon. It is not operated by, affiliated with, or endorsed by Pi Network or SocialChain.',
+      'A plain-language overview of the escrow and settlement architecture is also available on the About page (/about).',
     ],
   },
   {
@@ -25,6 +26,8 @@ const SECTIONS = [
     body: [
       'Quest types and listings. The App supports: (a) micro-quests & help requests (local checks, translation, photos, quick tasks); (b) used goods listings; and (c) skills & talent listings. Sellers of used goods and skills may post a listing for free; payment is only taken from the buyer when a listing is reserved.',
       'Escrow. When a quest is posted, the reward is locked in escrow from the requester\'s Pi balance. When a listing is reserved, the price is locked in escrow from the buyer\'s Pi balance. Funds are released only after the requester approves submitted proof (for quests) or the buyer confirms delivery (for listings).',
+      'Payment architecture (U2A escrow). The App operates on the Pi SDK createPayment flow. When you fund a quest or reserve a listing in Pi Browser, your Pi is paid from your Pi wallet through Pi.createPayment — a User-to-App (U2A) payment to the App\'s Pi wallet — and approved and completed through Pi\'s Server API. The amount is recorded as held in escrow in the App\'s ledger until release. Demo Pioneer Mode simulates this step and moves no real Pi.',
+      'Settlement architecture (A2U payout policy). When escrow is released, the amount minus the 5% platform fee is credited to the other Pioneer\'s in-app balance. Paying that balance out to a Pioneer\'s Pi wallet is an App-to-User (A2U) payment. The App does not make automatic or instant A2U payouts: A2U settlement is carried out only in compliance with Pi Network\'s App-to-User payment policy and any approval required for the App, and is processed through a manual, operator-reviewed settlement procedure to the Pioneer\'s Pi wallet. Payout requests may require additional verification. In-app balances are ledger credits, are not a bank deposit or e-money, do not bear interest, and are redeemable outside the App only through this settlement procedure.',
       'Platform fee. A 5% platform fee is deducted from the amount released from escrow. For example, an 8.5 π sale releases 8.07 π to the seller, with a 0.43 π platform fee. The fee breakdown is shown before you confirm a payment and on the receipt.',
       'Verified escrow reviews. After a completed quest or sale, the two parties may leave a star rating and comment. Reviews must reflect genuine firsthand experience and update the other Pioneer\'s public rating and trust score.',
       'Demo Pioneer Mode. Outside Pi Browser the App runs with a demonstration profile and simulated balances so judges and visitors can try the full flow. Demo balances are not real Pi and carry no value.',
@@ -116,7 +119,7 @@ export default function TermsPage() {
           <Icon name="back" size={16} /> Back
         </Link>
         <h1>Terms of Service</h1>
-        <p>Last updated: December 19, 2026 · Pi Local Quest v1.1</p>
+        <p>Last updated: December 20, 2026 · Pi Local Quest v1.2</p>
       </div>
 
       <div className="privacy-intro card">
@@ -125,9 +128,12 @@ export default function TermsPage() {
         </span>
         <p>
           <strong>Plain-language summary:</strong> use Pi Local Quest honestly and only for legal
-          local quests and marketplace trades. Payments go through Pi escrow and a 5% platform fee
-          applies when funds are released. We never ask for your Pi passphrase, and Pi payments
-          settled on the blockchain are final.
+          local quests and marketplace trades. Payments are collected through the Pi SDK
+          createPayment flow (U2A) and held in escrow until you approve the work or confirm
+          delivery; payouts back to a Pioneer&apos;s Pi wallet are App-to-User (A2U) payments made
+          under Pi Network&apos;s A2U policy through a manual, operator-reviewed settlement
+          procedure. A 5% platform fee applies when funds are released. We never ask for your Pi
+          passphrase, and Pi payments settled on the blockchain are final.
         </p>
       </div>
 
@@ -159,6 +165,9 @@ export default function TermsPage() {
         </div>
       </article>
 
+      <Link to="/about" className="btn btn-ghost btn-block">
+        <Icon name="info" size={16} /> Read About &amp; How It Works
+      </Link>
       <Link to="/privacy" className="btn btn-ghost btn-block">
         <Icon name="shield" size={16} /> Read our Privacy Policy
       </Link>

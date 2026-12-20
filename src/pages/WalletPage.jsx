@@ -291,6 +291,16 @@ export default function WalletPage({ boot, mode }) {
           </div>
           <Icon name="forward" size={16} />
         </Link>
+        <Link to="/about" className="link-row">
+          <span className="link-icon">
+            <Icon name="info" size={17} />
+          </span>
+          <div>
+            <strong>About &amp; How It Works</strong>
+            <small>U2A escrow &amp; A2U settlement architecture</small>
+          </div>
+          <Icon name="forward" size={16} />
+        </Link>
         <div className="link-row static">
           <span className="link-icon">
             <Icon name={mode === 'demo' ? 'sparkles' : 'globe'} size={17} />

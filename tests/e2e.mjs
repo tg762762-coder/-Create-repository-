@@ -1,5 +1,5 @@
-// End-to-end API test for Pi Local Quest v1.1
-// (quests + used goods / skill listings + two-way Pi escrow + reviews).
+// End-to-end API test for Pi Local Quest v1.2
+// (quests + used goods / skill listings + two-way Pi escrow + reviews + U2A/A2U architecture page).
 //
 // Usage: node tests/e2e.mjs
 // Spawns the real Express server on a throw-away DATA_DIR and port.
@@ -98,11 +98,18 @@ try {
     check('GET /privacy serves SPA shell (200)', privacy.status === 200 && privacy.text.includes('<div id="root">'));
     const terms = await req('GET', '/terms', undefined, true);
     check('GET /terms serves SPA shell (200)', terms.status === 200 && terms.text.includes('<div id="root">'));
+    const about = await req('GET', '/about', undefined, true);
+    check('GET /about serves SPA shell (200)', about.status === 200 && about.text.includes('<div id="root">'));
     const bundleMatch = root.text.match(/src="(\/assets\/[^"]+\.js)"/);
     const bundle = bundleMatch ? await req('GET', bundleMatch[1], undefined, true) : { status: 0, text: '' };
     check(
       'built bundle contains the Terms of Service page and /terms route',
       bundle.status === 200 && bundle.text.includes('Terms of Service') && bundle.text.includes('Platform fee') && bundle.text.includes('/terms'),
+      `asset=${bundleMatch?.[1] || 'none'} status=${bundle.status}`
+    );
+    check(
+      'built bundle contains the About page with U2A escrow / A2U settlement notice',
+      bundle.status === 200 && bundle.text.includes('About Pi Local Quest') && bundle.text.includes('App-to-User') && bundle.text.includes('createPayment') && bundle.text.includes('/about'),
       `asset=${bundleMatch?.[1] || 'none'} status=${bundle.status}`
     );
   }

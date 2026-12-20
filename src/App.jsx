@@ -11,6 +11,7 @@ import QuestDetailPage from './pages/QuestDetailPage.jsx';
 import WalletPage from './pages/WalletPage.jsx';
 import PrivacyPage from './pages/PrivacyPage.jsx';
 import TermsPage from './pages/TermsPage.jsx';
+import AboutPage from './pages/AboutPage.jsx';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -171,6 +172,7 @@ export default function App() {
             <Route path="/wallet" element={<WalletPage boot={boot} mode={mode} />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
